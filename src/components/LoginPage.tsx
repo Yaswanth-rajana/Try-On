@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, Mail, Lock, ArrowLeft, AlertCircle } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 
 const LoginPage = () => {
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     email: '',
     password: ''
@@ -11,71 +13,54 @@ const LoginPage = () => {
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [isLoading, setIsLoading] = useState(false);
 
+  const handleBackToHome = () => {
+    navigate('/');
+  };
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({
       ...prev,
       [name]: value
     }));
-    // Clear error when user starts typing
     if (errors[name as keyof typeof errors]) {
-      setErrors(prev => ({
-        ...prev,
-        [name]: undefined
-      }));
+      setErrors(prev => ({ ...prev, [name]: undefined }));
     }
   };
 
   const validateForm = () => {
     const newErrors: { email?: string; password?: string } = {};
-
     if (!formData.email) {
       newErrors.email = 'Email is required';
     } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
       newErrors.email = 'Please enter a valid email';
     }
-
     if (!formData.password) {
       newErrors.password = 'Password is required';
     } else if (formData.password.length < 6) {
       newErrors.password = 'Password must be at least 6 characters';
     }
-
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
     if (!validateForm()) return;
-
     setIsLoading(true);
-    
-    // Simulate API call
     setTimeout(() => {
       setIsLoading(false);
-      // Here you would typically handle the actual login logic
       console.log('Login attempt:', formData);
-      alert('Login functionality would be implemented here!');
+      navigate('/dashboard');
     }, 1500);
-  };
-
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      handleSubmit(e as any);
-    }
   };
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
       {/* Background Image */}
-      <div 
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat blur-sm"
-        style={{
-          backgroundImage: `url('https://images.unsplash.com/photo-1445205170230-053b83016050?w=1920&h=1080&fit=crop&crop=center&auto=format&q=80')`,
-        }}
-      ></div>
+      <div className="absolute inset-0 bg-cover bg-center bg-no-repeat blur-sm"
+        style={{ backgroundImage: `url('https://images.unsplash.com/photo-1445205170230-053b83016050?w=1920&h=1080&fit=crop&crop=center&auto=format&q=80')` }}>
+      </div>
       
       {/* Overlay */}
       <div className="absolute inset-0 bg-black/50"></div>
@@ -87,7 +72,7 @@ const LoginPage = () => {
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.5 }}
-          onClick={() => window.history.back()}
+          onClick={handleBackToHome}
           className="absolute -top-16 left-0 flex items-center gap-2 text-neutral-600 hover:text-neutral-800 transition-colors duration-200"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -117,7 +102,7 @@ const LoginPage = () => {
               transition={{ duration: 0.5, delay: 0.3 }}
               className="text-neutral-600"
             >
-              Sign in to your Try On account to start trying clothes virtually.
+              Sign in to your Try On account
             </motion.p>
           </div>
 
@@ -140,7 +125,6 @@ const LoginPage = () => {
                   name="email"
                   value={formData.email}
                   onChange={handleInputChange}
-                  onKeyPress={handleKeyPress}
                   placeholder="you@example.com"
                   className={`w-full pl-10 pr-4 py-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200 ${
                     errors.email ? 'border-red-300 bg-red-50' : 'border-neutral-300 hover:border-neutral-400'
@@ -172,7 +156,6 @@ const LoginPage = () => {
                   name="password"
                   value={formData.password}
                   onChange={handleInputChange}
-                  onKeyPress={handleKeyPress}
                   placeholder="••••••••"
                   className={`w-full pl-10 pr-12 py-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200 ${
                     errors.password ? 'border-red-300 bg-red-50' : 'border-neutral-300 hover:border-neutral-400'
@@ -201,9 +184,9 @@ const LoginPage = () => {
               transition={{ duration: 0.5, delay: 0.6 }}
               className="text-right"
             >
-              <a href="#" className="text-sm text-primary-600 hover:text-primary-700 transition-colors duration-200">
+              <Link to="/forgot-password" className="text-sm text-primary-600 hover:text-primary-700 transition-colors duration-200">
                 Forgot password?
-              </a>
+              </Link>
             </motion.div>
 
             {/* Submit Button */}
@@ -268,9 +251,9 @@ const LoginPage = () => {
             >
               <p className="text-neutral-600">
                 Don't have an account?{' '}
-                <a href="#" className="text-primary-600 hover:text-primary-700 font-medium transition-colors duration-200">
+                <Link to="/signup" className="text-primary-600 hover:text-primary-700 font-medium transition-colors duration-200">
                   Sign up
-                </a>
+                </Link>
               </p>
             </motion.div>
           </form>
@@ -280,4 +263,4 @@ const LoginPage = () => {
   );
 };
 
-export default LoginPage; 
+export default LoginPage;
