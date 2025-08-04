@@ -17,6 +17,7 @@ import {
 import LoginPage from './components/LoginPage';
 import SignUpPage from './components/SignUpPage';
 import ForgotPasswordPage from './components/ForgotPasswordPage';
+import ResetPassword from './components/ResetPassword';
 
 // Sample data
 const featuredProducts = [
@@ -505,7 +506,7 @@ function LandingPage() {
           </div>
           
           <div className="border-t border-neutral-800 mt-8 pt-8 text-center text-neutral-400">
-            <p>&copy; 2024 Try On. All rights reserved.</p>
+            <p>&copy; 2025 Try On. All rights reserved.</p>
           </div>
         </div>
       </footer>
@@ -533,6 +534,7 @@ function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
       </Routes>
     </Router>
   );
