@@ -61,7 +61,7 @@ const SignUpPage = () => {
     setTimeout(() => {
       setIsLoading(false);
       console.log('Signup attempt:', formData);
-      navigate('/dashboard');
+      navigate('/virtual-try-on');
     }, 1500);
   };
 

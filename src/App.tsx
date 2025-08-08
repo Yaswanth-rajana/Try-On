@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { User, UserCircle, UserPlus } from 'lucide-react';
 import { 
   Camera, 
   ShoppingBag, 
@@ -19,6 +20,7 @@ import SignUpPage from './components/SignUpPage';
 import ForgotPasswordPage from './components/ForgotPasswordPage';
 import ResetPassword from './components/ResetPassword';
 import VirtualTryOn from './components/VirtualTryOn';
+import Favourites from './components/Favourites';
 // import DressImportModal from './components/DressImportModal';
 // import CartPage from './components/CartPage';
 // import FashionCatalog from './components/FashionCatalog';
@@ -28,27 +30,27 @@ import VirtualTryOn from './components/VirtualTryOn';
 const featuredProducts = [
   {
     id: 1,
-    name: "Classic White Tee",
-    price: "$29.99",
+    name: "Classic White T-Shirt",
+    // price: "$29.99",
     image: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=300&h=400&fit=crop&auto=format&q=80"
   },
   {
     id: 2,
-    name: "Denim Jacket",
-    price: "$89.99",
-    image: "https://images.unsplash.com/photo-1544022613-e87ca75a784a?w=300&h=400&fit=crop&auto=format&q=80"
+    name: "Salwar",
+    // price: "$89.99",
+    image: "salwar.jpg"
   },
   {
     id: 3,
-    name: "Summer Dress",
-    price: "$59.99",
-    image: "https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?w=300&h=400&fit=crop&auto=format&q=80"
+    name: "Jeans",
+    // price: "$59.99",
+    image: "jeans.jpg"
   },
   {
     id: 4,
-    name: "Casual Blazer",
-    price: "$129.99",
-    image: "https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=300&h=400&fit=crop&auto=format&q=80"
+    name: "Ethnic Dress",
+    // price: "$129.99",
+    image: "dress1.jpg"
   }
 ];
 
@@ -57,7 +59,7 @@ const testimonials = [
     id: 1,
     name: "Sarah Johnson",
     role: "Fashion Blogger",
-    image: "https://images.unsplash.com/photo-1494790108755-2616b612b786?w=80&h=80&fit=crop&crop=face&auto=format&q=80",
+    image: "photo.avif",
     text: "Try On completely changed how I shop online. I can finally see exactly how clothes fit before buying!"
   },
   {
@@ -165,6 +167,69 @@ function LandingPage() {
       </section>
 
       {/* How It Works */}
+      {/* Signup Section */}
+      <section className="py-20 bg-neutral-50">
+        <div className="container mx-auto px-4">
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8 }}
+            viewport={{ once: true }}
+            className="text-center mb-16"
+          >
+            <h2 className="text-4xl md:text-5xl font-bold text-neutral-800 mb-4">
+              Get Started
+            </h2>
+            <p className="text-xl text-neutral-600 max-w-2xl mx-auto">
+              Create an account to unlock all features
+            </p>
+          </motion.div>
+
+          <div className="max-w-md mx-auto bg-white p-8 rounded-xl shadow-sm">
+            <motion.form
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, delay: 0.2 }}
+              viewport={{ once: true }}
+              className="space-y-6"
+            >
+              <div>
+                <label htmlFor="email" className="block text-sm font-medium text-neutral-700 mb-1">
+                  Email address
+                </label>
+                <input
+                  type="email"
+                  id="email"
+                  className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                  placeholder="your@email.com"
+                />
+              </div>
+              <div>
+                <label htmlFor="password" className="block text-sm font-medium text-neutral-700 mb-1">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  id="password"
+                  className="w-full px-4 py-3 rounded-lg border border-neutral-300 focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                  placeholder="••••••••"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full btn-primary py-3 px-4"
+              >
+                Sign Up
+              </button>
+              <p className="text-center text-neutral-600">
+                Already have an account? <a href="#" className="text-primary-600 hover:underline">Log in</a>
+              </p>
+            </motion.form>
+          </div>
+        </div>
+      </section>
+
+      {/* How It Works */}
       <section className="py-20 bg-white">
         <div className="container mx-auto px-4">
           <motion.div
@@ -178,26 +243,32 @@ function LandingPage() {
               How It Works
             </h2>
             <p className="text-xl text-neutral-600 max-w-2xl mx-auto">
-              Get the perfect fit in just three simple steps
+              Get started in just four simple steps
             </p>
           </motion.div>
 
-          <div className="grid md:grid-cols-3 gap-8 max-w-4xl mx-auto">
+          <div className="grid md:grid-cols-4 gap-8 max-w-6xl mx-auto">
             {[
               {
                 step: "1",
+                icon: <UserPlus className="w-12 h-12" />,
+                title: "Create Account",
+                description: "Sign up to save your preferences and try-ons"
+              },
+              {
+                step: "2",
                 icon: <Camera className="w-12 h-12" />,
                 title: "Upload Your Photo",
                 description: "Take a photo or turn on your webcam to get started"
               },
               {
-                step: "2",
+                step: "3",
                 icon: <ShoppingBag className="w-12 h-12" />,
                 title: "Select Clothing",
                 description: "Browse our collection and pick items you want to try"
               },
               {
-                step: "3",
+                step: "4",
                 icon: <Sparkles className="w-12 h-12" />,
                 title: "See the Magic",
                 description: "Watch AI instantly show you how the clothes fit"
@@ -230,6 +301,25 @@ function LandingPage() {
               </motion.div>
             ))}
           </div>
+
+          {/* Add CTA below the steps */}
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.4 }}
+            viewport={{ once: true }}
+            className="text-center mt-16"
+          >
+            <button 
+              onClick={() => navigate('/signup')} 
+              className="btn-primary px-8 py-4 text-lg"
+            >
+              Get Started - It's Free
+            </button>
+            <p className="text-neutral-500 mt-4">
+              Already have an account? <a href="login" className="text-primary-600 font-medium">Log in</a>
+            </p>
+          </motion.div>
         </div>
       </section>
 
@@ -275,7 +365,7 @@ function LandingPage() {
                     {product.name}
                   </h3>
                   <p className="text-primary-600 font-bold text-xl mb-4">
-                    {product.price}
+                    {/* {product.price} */}
                   </p>
                   <button 
                     onClick={handleTryNow}
@@ -542,6 +632,7 @@ function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/virtual-try-on" element={<VirtualTryOn />} />
+        <Route path="/favorites" element={<Favourites />} />
         {/* <Route path="/cart" element={<CartPage />} /> */}
         {/* <Route path="/dress-import" element={<DressImportModal />} /> */}
         {/* <Route path="/fashion-catalog" element={<FashionCatalog />} /> */}

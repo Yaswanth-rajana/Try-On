@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import Webcam from 'react-webcam';
 import * as tf from '@tensorflow/tfjs';
 import * as bodyPix from '@tensorflow-models/body-pix';
-import { Link, FlipHorizontal as Mirror, Camera, Download, X, ShoppingCart, Plus } from 'lucide-react';
+import { Link, FlipHorizontal as Mirror, Camera, Download, X, Heart, Plus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 
@@ -32,8 +32,8 @@ const VirtualTryOn = () => {
   const [cameraActive, setCameraActive] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importedDresses, setImportedDresses] = useState<string[]>([]);
-  const [cartItems, setCartItems] = useState<ClothingItem[]>([]);
-  const [showCartNotification, setShowCartNotification] = useState(false);
+  const [favoriteItems, setFavoriteItems] = useState<ClothingItem[]>([]);
+  const [showFavoriteNotification, setShowFavoriteNotification] = useState(false);
   const [processedImage, setProcessedImage] = useState<string | null>(null);
   
   // Refs and hooks
@@ -45,16 +45,16 @@ const VirtualTryOn = () => {
   
   // Sample clothing data
   const clothingItems: ClothingItem[] = [
-    { id: 1, name: "Classic White Tee", category: "tops", image: "https://m.media-amazon.com/images/I/61-8Lx0QxmL._AC_UY1100_.jpg" },
-    { id: 2, name: "Denim Jacket", category: "tops", image: "https://m.media-amazon.com/images/I/71+Q4XQHk5L._AC_UY1100_.jpg" },
-    { id: 3, name: "Summer Dress", category: "dresses", image: "https://m.media-amazon.com/images/I/61Qv8+1VJVL._AC_UY1100_.jpg" },
-    { id: 4, name: "Black Jeans", category: "bottoms", image: "https://m.media-amazon.com/images/I/71n1Zc2yQLL._AC_UY1100_.jpg" },
-    { id: 5, name: "Floral Blouse", category: "tops", image: "https://m.media-amazon.com/images/I/71+Q4XQHk5L._AC_UY1100_.jpg" },
-    { id: 6, name: "Maxi Dress", category: "dresses", image: "https://m.media-amazon.com/images/I/71vJ1a+uSGL._AC_UY1100_.jpg" },
-    { id: 7, name: "Leather Jacket", category: "tops", image: "https://m.media-amazon.com/images/I/71MUKCXxYkL._AC_UY1100_.jpg" },
-    { id: 8, name: "Casual T-Shirt", category: "tops", image: "https://m.media-amazon.com/images/I/61-8Lx0QxmL._AC_UY1100_.jpg" },
-    { id: 9, name: "Formal Shirt", category: "tops", image: "https://m.media-amazon.com/images/I/71+Q4XQHk5L._AC_UY1100_.jpg" },
-    { id: 10, name: "Skirt", category: "bottoms", image: "https://m.media-amazon.com/images/I/71vJ1a+uSGL._AC_UY1100_.jpg" },
+    { id: 1, name: "Polo T-Shirt", category: "tops", image: "polo.webp" },
+    { id: 2, name: "Casual Shirt", category: "tops", image: "shirt.jpg" },
+    { id: 3, name: "Track Pant", category: "dresses", image: "trackPant.jpg" },
+    { id: 4, name: "Jeans", category: "bottoms", image: "jeans.jpg" },
+    { id: 5, name: "Dress", category: "tops", image: "dress.jpg" },
+    { id: 6, name: "Dress", category: "dresses", image: "dress1.jpg" },
+    { id: 7, name: "Sweat Shirt", category: "tops", image: "sweatShirt.jpg" },
+    { id: 8, name: "Casual T-Shirt", category: "tops", image: "tshirt.avif" },
+    { id: 9, name: "Kurti", category: "tops", image: "kurti.jpg" },
+    { id: 10, name: "Salwar", category: "dresses", image: "salwar.jpg" },
     ...importedDresses.map((url, index) => ({
       id: 1000 + index,
       name: `Imported Dress ${index + 1}`,
@@ -238,16 +238,13 @@ const VirtualTryOn = () => {
   const saveSnapshot = () => {
     if (!canvasRef.current) return;
     
-    // Create a temporary canvas to combine everything
     const tempCanvas = document.createElement('canvas');
     const tempCtx = tempCanvas.getContext('2d');
     if (!tempCtx || !canvasRef.current) return;
     
-    // Set dimensions
     tempCanvas.width = canvasRef.current.width;
     tempCanvas.height = canvasRef.current.height;
     
-    // Draw the original image (user image or webcam)
     if (inputMethod === 'photo' && userImage) {
       const img = new Image();
       img.src = userImage;
@@ -269,14 +266,12 @@ const VirtualTryOn = () => {
       tempCtx.restore();
     }
     
-    // Draw the processed clothing on top
     if (processedImage) {
       const processedImg = new Image();
       processedImg.src = processedImage;
       tempCtx.drawImage(processedImg, 0, 0, tempCanvas.width, tempCanvas.height);
     }
     
-    // Save the combined image
     const link = document.createElement('a');
     link.download = 'virtual-try-on.png';
     link.href = tempCanvas.toDataURL('image/png');
@@ -302,16 +297,18 @@ const VirtualTryOn = () => {
     }
   };
 
-  // Add to cart
-  const addToCart = () => {
+  // Add to favorites
+  const addToFavorites = () => {
     if (!selectedClothing) return;
     
-    setCartItems([...cartItems, selectedClothing]);
-    setShowCartNotification(true);
-    
-    setTimeout(() => {
-      setShowCartNotification(false);
-    }, 3000);
+    if (!favoriteItems.some(item => item.id === selectedClothing.id)) {
+      setFavoriteItems([...favoriteItems, selectedClothing]);
+      setShowFavoriteNotification(true);
+      
+      setTimeout(() => {
+        setShowFavoriteNotification(false);
+      }, 3000);
+    }
   };
 
   // DressImportModal component
@@ -338,7 +335,6 @@ const VirtualTryOn = () => {
     if (!isOpen) return null;
   
     return (
-      
       <motion.div 
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -392,17 +388,17 @@ const VirtualTryOn = () => {
 
   return (
     <div className="min-h-screen w-full bg-gradient-to-br from-blue-50 to-purple-50 bg-fixed">
-      {/* Cart Notification */}
+      {/* Favorite Notification */}
       <AnimatePresence>
-        {showCartNotification && (
+        {showFavoriteNotification && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
-            className="fixed bottom-5 right-5 bg-green-500 text-white px-4 py-2 rounded-lg shadow-lg z-50 flex items-center gap-2"
+            className="fixed bottom-5 right-5 bg-pink-500 text-white px-4 py-2 rounded-lg shadow-lg z-50 flex items-center gap-2"
           >
-            <ShoppingCart size={18} />
-            Added to cart!
+            <Heart size={18} className="fill-white" />
+            Added to favorites!
           </motion.div>
         )}
       </AnimatePresence>
@@ -555,29 +551,29 @@ const VirtualTryOn = () => {
           </motion.div>
           
           {/* Clothing Selector */}
-      <motion.div 
-        initial={{ opacity: 0, x: 20 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ delay: 0.3 }}
-        className="w-full lg:w-96 bg-white rounded-2xl shadow-lg p-6"
-      >
-        {/* Cart Preview */}
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-bold text-gray-800">Wardrobe</h2>
-          <div className="relative">
-            <button 
-              onClick={() => navigate('/cart', { state: { cartItems } })} 
-              className="p-2 rounded-full bg-gray-100 hover:bg-gray-200 transition"
-            >
-              <ShoppingCart className="text-gray-700" />
-            </button>
-            {cartItems.length > 0 && (
-              <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
-                {cartItems.length}
-              </span>
-            )}
-          </div>
-        </div>
+          <motion.div 
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.3 }}
+            className="w-full lg:w-96 bg-white rounded-2xl shadow-lg p-6"
+          >
+            {/* Favorites Preview */}
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-xl font-bold text-gray-800">Wardrobe</h2>
+              <div className="relative">
+                <button 
+                  onClick={() => navigate('/favorites', { state: { favoriteItems } })} 
+                  className="p-2 rounded-full bg-gray-100 hover:bg-gray-200 transition"
+                >
+                  <Heart className="text-pink-500" fill={favoriteItems.length > 0 ? "#ec4899" : "none"} />
+                </button>
+                {favoriteItems.length > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-pink-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                    {favoriteItems.length}
+                  </span>
+                )}
+              </div>
+            </div>
             
             {/* Import Dresses Section */}
             <motion.div 
@@ -651,12 +647,17 @@ const VirtualTryOn = () => {
                   className={`border rounded-xl p-2 cursor-pointer transition ${selectedClothing?.id === item.id ? 'ring-2 ring-blue-500 bg-blue-50 shadow-md' : 'hover:bg-gray-50 shadow-sm'}`}
                   onClick={() => handleSelectClothing(item)}
                 >
-                  <div className="aspect-square bg-gray-100 rounded-lg overflow-hidden mb-2">
+                  <div className="aspect-square bg-gray-100 rounded-lg overflow-hidden mb-2 relative">
                     <img 
                       src={item.image} 
                       alt={item.name} 
                       className="w-full h-full object-cover"
                     />
+                    {favoriteItems.some(fav => fav.id === item.id) && (
+                      <div className="absolute top-2 right-2 bg-white p-1 rounded-full shadow-sm">
+                        <Heart size={16} className="text-pink-500 fill-pink-500" />
+                      </div>
+                    )}
                   </div>
                   <p className="text-sm font-medium text-center text-gray-800">{item.name}</p>
                   <p className="text-xs text-center text-gray-500 capitalize">{item.category}</p>
@@ -711,27 +712,22 @@ const VirtualTryOn = () => {
                   <motion.button 
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
-                    onClick={addToCart}
-                    className="w-full py-3 bg-gradient-to-r from-green-500 to-teal-500 text-white rounded-xl hover:shadow-md transition-all shadow-sm mt-4 flex items-center justify-center gap-2"
+                    onClick={addToFavorites}
+                    className={`w-full py-3 rounded-xl hover:shadow-md transition-all shadow-sm mt-4 flex items-center justify-center gap-2 ${
+                      favoriteItems.some(item => item.id === selectedClothing.id) 
+                        ? "bg-gradient-to-r from-gray-400 to-gray-500 text-white" 
+                        : "bg-gradient-to-r from-pink-500 to-rose-500 text-white"
+                    }`}
                   >
-                    <ShoppingCart size={18} />
-                    Add to Cart
+                    <Heart size={18} fill={favoriteItems.some(item => item.id === selectedClothing.id) ? "#ffffff" : "none"} />
+                    {favoriteItems.some(item => item.id === selectedClothing.id) ? "In Favorites" : "Add to Favorites"}
                   </motion.button>
                 </div>
               </motion.div>
             )}
           </motion.div>
         </div>
-        <div className="relative">
-  {/* <button className="p-2 rounded-full bg-gray-100 hover:bg-gray-200 transition">
-    <ShoppingCart className="text-gray-700" />
-  </button> */}
-  {cartItems.length > 0 && (
-    <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
-      {cartItems.length}
-    </span>
-  )}
-</div>
+
         {/* Footer */}
         <motion.div 
           initial={{ opacity: 0 }}
