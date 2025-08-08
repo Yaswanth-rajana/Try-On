@@ -51,7 +51,7 @@ const LoginPage = () => {
     setTimeout(() => {
       setIsLoading(false);
       console.log('Login attempt:', formData);
-      navigate('/dashboard');
+      navigate('/virtual-try-on'); // This is the changed line
     }, 1500);
   };
 

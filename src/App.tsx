@@ -18,6 +18,11 @@ import LoginPage from './components/LoginPage';
 import SignUpPage from './components/SignUpPage';
 import ForgotPasswordPage from './components/ForgotPasswordPage';
 import ResetPassword from './components/ResetPassword';
+import VirtualTryOn from './components/VirtualTryOn';
+// import DressImportModal from './components/DressImportModal';
+// import CartPage from './components/CartPage';
+// import FashionCatalog from './components/FashionCatalog';
+// import Profile from './components/Profile';
 
 // Sample data
 const featuredProducts = [
@@ -527,6 +532,7 @@ function LandingPage() {
 }
 
 function App() {
+  
   return (
     <Router>
       <Routes>
@@ -535,6 +541,11 @@ function App() {
         <Route path="/signup" element={<SignUpPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/virtual-try-on" element={<VirtualTryOn />} />
+        {/* <Route path="/cart" element={<CartPage />} /> */}
+        {/* <Route path="/dress-import" element={<DressImportModal />} /> */}
+        {/* <Route path="/fashion-catalog" element={<FashionCatalog />} /> */}
+        {/* <Route path="/profile" element={<Profile />} /> */}
       </Routes>
     </Router>
   );
