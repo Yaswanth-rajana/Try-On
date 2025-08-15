@@ -1,6 +1,6 @@
-# Try On - AI Virtual Try-On Shopping Platform
+# Try On - AI Virtual Try-On Platform
 
-A modern, responsive landing page for an AI-powered fashion e-commerce platform that enables users to virtually try clothes before purchasing.
+A modern, responsive landing page for an AI-powered fashion platform that enables users to virtually try clothes before purchasing.
 
 ## 🎯 Features
 
