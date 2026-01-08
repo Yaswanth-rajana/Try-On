@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Eye, EyeOff, ArrowLeft, Check, ArrowRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AuthService } from '../../services/auth';
 
 // --- Sub-components (Reused pattern for consistency) ---
 
@@ -95,6 +96,11 @@ const LoginPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
+  // Auto-logout when visiting login page
+  React.useEffect(() => {
+    AuthService.logout();
+  }, []);
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
@@ -117,12 +123,24 @@ const LoginPage = () => {
     if (!validateForm()) return;
 
     setIsLoading(true);
-    // Simulate API call
-    setTimeout(() => {
-      setIsLoading(false);
+    setErrors({}); // Clear previous errors
+
+    try {
+      const data = await AuthService.login(formData.email, formData.password);
+
+      // Store token and user data
+      localStorage.setItem('auth_token', data.token);
+      localStorage.setItem('user', JSON.stringify(data));
+
       setIsSuccess(true);
       setTimeout(() => navigate('/virtual-try-on'), 1500);
-    }, 1500);
+    } catch (error: any) {
+      console.error("Login Error:", error);
+      setErrors({ email: error.message || 'Login failed. Please check your credentials.' });
+      setIsSuccess(false);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (

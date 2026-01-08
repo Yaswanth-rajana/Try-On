@@ -1,6 +1,6 @@
 // Core application types
 export interface ClothingItem {
-  id: number;
+  id: string | number;
   name: string;
   category: string;
   image: string;
@@ -51,7 +51,7 @@ export interface Benefit {
 }
 
 // Router types
-export type AppRoutes = 
+export type AppRoutes =
   | '/'
   | '/login'
   | '/signup'

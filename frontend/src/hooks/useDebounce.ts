@@ -23,7 +23,7 @@ export const useDebounce = <T>(value: T, delay: number): T => {
  * @param delay - The delay in milliseconds
  * @returns A debounced callback function
  */
-export const useDebouncedCallback = <T extends (...args: any[]) => any>(
+export const useDebouncedCallback = <T extends (...args: unknown[]) => unknown>(
   callback: T,
   delay: number
 ): ((...args: Parameters<T>) => void) => {
@@ -60,7 +60,7 @@ export const useLocalStorage = <T>(
 ): [T, (value: T | ((val: T) => T)) => void] => {
   const [storedValue, setStoredValue] = useState<T>(() => {
     if (typeof window === 'undefined') return initialValue;
-    
+
     try {
       const item = window.localStorage.getItem(key);
       return item ? JSON.parse(item) : initialValue;

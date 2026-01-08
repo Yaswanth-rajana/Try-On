@@ -1,97 +1,74 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Heart, ShoppingBag, ArrowRight, Sparkles } from 'lucide-react';
-
-// Define types for our data
-type Product = {
-  id: number;
-  name: string;
-  image: string;
-  category: string;
-};
-
-// Mock data for products
-const mockProducts: Product[] = [
-  {
-    id: 1,
-    name: 'Red Summer Dress',
-    image: 'https://images.unsplash.com/photo-1585487000160-6ebcfceb0d03?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    category: 'Dresses'
-  },
-  {
-    id: 2,
-    name: 'Elegant Blue Dress',
-    image: '/images/dress1.jpg',
-    category: 'Dresses'
-  },
-  {
-    id: 3,
-    name: 'Casual Blue Shirt',
-    image: '/images/shirt.jpg',
-    category: 'Dresses'
-  },
-  {
-    id: 4,
-    name: 'Classic White Shirt',
-    image: 'https://images.unsplash.com/photo-1598033129183-c4f50c736f10?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-    category: 'Tops'
-  },
-  {
-    id: 5,
-    name: 'Slim Fit Jeans',
-    image: '/images/jeans.jpg',
-    category: 'Bottoms'
-  },
-  {
-    id: 6,
-    name: 'Western Dress',
-    image: '/images/dress.jpg',
-    category: 'Top'
-  },
-  {
-    id: 7,
-    name: 'Salwar',
-    image: '/images/salwar.jpg',
-    category: 'Outerwear'
-  },
-  {
-    id: 8,
-    name: 'Classic Polo T-Shirt',
-    image: '/images/polo.webp',
-    category: 'Footwear'
-  },
-];
+import axios from 'axios';
+import { getClothingItems } from '../../services/clothingService';
+import { ClothingItem } from '../../types';
+import { toast } from 'sonner';
 
 const Favourites: React.FC = () => {
   const navigate = useNavigate();
-  const [favourites, setFavourites] = useState<number[]>([1, 2, 3, 4, 5, 6, 7, 8]);
-  const [showToast, setShowToast] = useState(false);
-  const [toastMessage, setToastMessage] = useState('');
+  const [favourites, setFavourites] = useState<ClothingItem[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const toggleFavourite = (productId: number) => {
-    const isFavourite = favourites.includes(productId);
-    let updatedFavourites: number[];
+  useEffect(() => {
+    fetchFavourites();
+  }, []);
 
-    if (isFavourite) {
-      updatedFavourites = favourites.filter(id => id !== productId);
-      setToastMessage('Removed from Favourites');
-    } else {
-      updatedFavourites = [...favourites, productId];
-      setToastMessage('Added to Favourites');
+  const fetchFavourites = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+
+      // Fetch favorite IDs
+      const favRes = await axios.get('http://localhost:5000/api/users/favorites', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const favIds: string[] = favRes.data;
+
+      // Fetch all items to match with IDs
+      const allItems = await getClothingItems();
+      const favItems = allItems.filter(item => favIds.includes(item.id.toString()));
+
+      setFavourites(favItems);
+    } catch (error) {
+      console.error("Error fetching favorites", error);
+      toast.error("Failed to load favorites");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleFavourite = async (item: ClothingItem) => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      toast.error("Please login");
+      return;
     }
 
-    setFavourites(updatedFavourites);
-    setShowToast(true);
-    setTimeout(() => setShowToast(false), 2000);
+    try {
+      // Optimistic update
+      setFavourites(prev => prev.filter(fav => fav.id !== item.id));
+
+      await axios.delete(`http://localhost:5000/api/users/favorites/${item.id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      toast.success("Removed from Favorites");
+    } catch (error) {
+      console.error("Error removing favorite", error);
+      toast.error("Failed to remove favorite");
+      // Revert on error
+      setFavourites(prev => [...prev, item]);
+    }
   };
 
-  const handleTryNow = (product: Product) => {
-    // Navigate with state to pre-select item
-    navigate(`/virtual-try-on`, { state: { selectedItem: product } });
+  const handleTryNow = (item: ClothingItem) => {
+    navigate(`/virtual-try-on`, { state: { selectedItem: item } });
   };
-
-  const favouriteProducts = mockProducts.filter(product => favourites.includes(product.id));
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] font-sans overflow-x-hidden relative">
@@ -116,13 +93,17 @@ const Favourites: React.FC = () => {
             Saved Favourites
           </h1>
           <p className="text-lg text-gray-500 max-w-lg mx-auto">
-            {favouriteProducts.length} {favouriteProducts.length === 1 ? 'item' : 'items'} ready for your virtual fitting session.
+            {favourites.length} {favourites.length === 1 ? 'item' : 'items'} ready for your virtual fitting session.
           </p>
         </motion.header>
 
         {/* Content Grid */}
         <AnimatePresence mode='wait'>
-          {favouriteProducts.length === 0 ? (
+          {loading ? (
+            <div className="flex justify-center py-20">
+              <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+            </div>
+          ) : favourites.length === 0 ? (
             <motion.div
               key="empty-state"
               initial={{ opacity: 0, scale: 0.9 }}
@@ -150,7 +131,7 @@ const Favourites: React.FC = () => {
               className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8"
             >
               <AnimatePresence>
-                {favouriteProducts.map((product) => (
+                {favourites.map((product) => (
                   <motion.div
                     key={product.id}
                     layout
@@ -174,7 +155,7 @@ const Favourites: React.FC = () => {
                       {/* Favourite Button */}
                       <motion.button
                         whileTap={{ scale: 0.8 }}
-                        onClick={() => toggleFavourite(product.id)}
+                        onClick={() => toggleFavourite(product)}
                         className="absolute top-3 right-3 p-2.5 bg-white/90 backdrop-blur-md rounded-full shadow-lg hover:bg-white transition-colors z-10"
                       >
                         <Heart className="w-5 h-5 text-pink-500 fill-pink-500" />
@@ -206,21 +187,6 @@ const Favourites: React.FC = () => {
           )}
         </AnimatePresence>
       </div>
-
-      {/* Custom Toast */}
-      <AnimatePresence>
-        {showToast && (
-          <motion.div
-            initial={{ opacity: 0, y: 50, x: '-50%' }}
-            animate={{ opacity: 1, y: 0, x: '-50%' }}
-            exit={{ opacity: 0, y: 50, x: '-50%' }}
-            className="fixed bottom-10 left-1/2 bg-gray-900/90 backdrop-blur-md text-white px-6 py-3 rounded-full shadow-2xl z-50 flex items-center gap-3 border border-white/10"
-          >
-            <div className="w-2 h-2 rounded-full bg-pink-500" />
-            <span className="font-medium">{toastMessage}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 };

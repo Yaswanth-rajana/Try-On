@@ -2,8 +2,23 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Eye, EyeOff, ArrowLeft, Check, ArrowRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AuthService } from '../../services/auth';
 
 // --- Sub-components for cleaner code ---
+
+interface FloatingInputProps {
+  id: string;
+  name: string;
+  type?: string;
+  label: string;
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  error?: string;
+  showPasswordToggle?: boolean;
+  onTogglePassword?: () => void;
+  isPasswordVisible?: boolean;
+  delay?: number;
+}
 
 const FloatingInput = ({
   id,
@@ -17,7 +32,7 @@ const FloatingInput = ({
   onTogglePassword,
   isPasswordVisible,
   delay = 0
-}: any) => {
+}: FloatingInputProps) => {
   const [isFocused, setIsFocused] = useState(false);
   const hasValue = value.length > 0;
 
@@ -145,18 +160,23 @@ const SignUpPage = () => {
 
   const [showPassword, setShowPassword] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
-  const [errors, setErrors] = useState<any>({});
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+
+  // Auto-logout when visiting signup page
+  React.useEffect(() => {
+    AuthService.logout();
+  }, []);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
-    if (errors[name]) setErrors((prev: any) => ({ ...prev, [name]: undefined }));
+    if (errors[name]) setErrors(prev => ({ ...prev, [name]: undefined }));
   };
 
   const validateForm = () => {
-    const newErrors: any = {};
+    const newErrors: Record<string, string> = {};
     if (!formData.fullName.trim()) newErrors.fullName = 'Please enter your full name';
     if (!formData.email) newErrors.email = 'Email address is required';
     else if (!/\S+@\S+\.\S+/.test(formData.email)) newErrors.email = 'Please enter a valid email';
@@ -175,12 +195,25 @@ const SignUpPage = () => {
     if (!validateForm()) return;
 
     setIsLoading(true);
-    // Simulate API call
-    setTimeout(() => {
-      setIsLoading(false);
+    setErrors({});
+
+    try {
+      const data = await AuthService.signup(formData.email, formData.password, formData.fullName);
+
+      // Store token and user data
+      localStorage.setItem('auth_token', data.token);
+      localStorage.setItem('user', JSON.stringify(data));
+
       setIsSuccess(true);
       setTimeout(() => navigate('/virtual-try-on'), 1500);
-    }, 1500);
+    } catch (error) {
+      console.error("Signup Error:", error);
+      const errorMessage = error instanceof Error ? error.message : 'Signup failed. Please try again.';
+      setErrors({ email: errorMessage });
+      setIsSuccess(false);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (

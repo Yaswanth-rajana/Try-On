@@ -1,6 +1,6 @@
 // Service for authentication
 export class AuthService {
-  private static readonly BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:3001';
+  private static readonly BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5001';
 
   static async login(email: string, password: string) {
     const response = await fetch(`${this.BASE_URL}/api/auth/login`, {
@@ -12,10 +12,16 @@ export class AuthService {
     });
 
     if (!response.ok) {
-      throw new Error('Login failed');
+      const errorData = await response.json();
+      throw new Error(errorData.message || 'Login failed');
     }
 
     return response.json();
+  }
+
+  static logout() {
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('user');
   }
 
   static async signup(email: string, password: string, name: string) {
@@ -28,7 +34,8 @@ export class AuthService {
     });
 
     if (!response.ok) {
-      throw new Error('Signup failed');
+      const errorData = await response.json();
+      throw new Error(errorData.message || 'Signup failed');
     }
 
     return response.json();

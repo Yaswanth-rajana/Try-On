@@ -1,264 +1,278 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useRef, useState, useEffect, useCallback } from 'react';
 import Webcam from 'react-webcam';
-import * as tf from '@tensorflow/tfjs';
 import * as bodyPix from '@tensorflow-models/body-pix';
-import {
-  Link as LinkIcon,
-  FlipHorizontal as Mirror,
-  Camera,
-  X,
-  Heart,
-  RotateCcw,
-  Sliders,
-  Upload,
-  Eye,
-  Image as ImageIcon
-} from 'lucide-react';
+import '@tensorflow/tfjs';
+import { Camera, Upload, RotateCcw, Download, X, Layers, User, Sparkles, Sliders, Share2, Heart, Clock, ImageIcon, Link as LinkIcon, FlipHorizontal, Eye } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ClothingItem, ClothingPosition } from '../../types';
+import { useLocation } from 'react-router-dom';
+import axios from 'axios';
+import { toast } from 'sonner';
 
-// State management
-const VirtualTryOn = () => {
-  const [inputMethod, setInputMethod] = useState<'photo' | 'webcam' | null>(null);
-  const [userImage, setUserImage] = useState<string | null>(null);
-  const [selectedClothing, setSelectedClothing] = useState<ClothingItem | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [bodySegmentation, setBodySegmentation] = useState<bodyPix.BodyPix | null>(null);
-  const [clothingPosition, setClothingPosition] = useState<ClothingPosition>({ x: 0, y: 0, scale: 1 });
-  const [mirrored, setMirrored] = useState(false);
-  const [activeCategory, setActiveCategory] = useState('all');
-  const [importModalOpen, setImportModalOpen] = useState(false);
-  const [importedDresses, setImportedDresses] = useState<string[]>([]);
-  const [favoriteItems, setFavoriteItems] = useState<ClothingItem[]>([]);
-  const [showFavoriteNotification, setShowFavoriteNotification] = useState(false);
-  const [processedImage, setProcessedImage] = useState<string | null>(null);
-  const [showOriginal, setShowOriginal] = useState(false); // New: For Compare Mode
+import { getClothingItems } from '../../services/clothingService';
+import { ClothingItem } from '../../types';
 
-  // Refs and hooks
+// Types
+interface Point {
+  x: number;
+  y: number;
+}
+
+interface ClothingPosition {
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+}
+
+const VirtualTryOn: React.FC = () => {
+  const location = useLocation();
+  const preSelected = location.state?.selectedItem as ClothingItem | undefined;
+
+  // State
   const webcamRef = useRef<Webcam>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Sample clothing data (Same as before)
-  const clothingItems: ClothingItem[] = [
-    { id: 1, name: "Polo T-Shirt", category: "tops", image: "/images/polo.webp" },
-    { id: 2, name: "Casual Shirt", category: "tops", image: "/images/shirt.jpg" },
-    { id: 3, name: "Track Pant", category: "bottoms", image: "/images/trackPant.jpg" },
-    { id: 4, name: "Jeans", category: "bottoms", image: "/images/jeans.jpg" },
-    { id: 5, name: "Dress", category: "dresses", image: "/images/dress.jpg" },
-    { id: 6, name: "Dress", category: "dresses", image: "/images/dress1.jpg" },
-    { id: 7, name: "Sweat Shirt", category: "tops", image: "/images/sweatShirt.jpg" },
-    { id: 8, name: "Casual T-Shirt", category: "tops", image: "/images/tshirt.avif" },
-    { id: 9, name: "Kurti", category: "tops", image: "/images/kurti.jpg" },
-    { id: 10, name: "Salwar", category: "dresses", image: "/images/salwar.jpg" },
-    ...importedDresses.map((url, index) => ({
-      id: 1000 + index,
-      name: `Imported Dress ${index + 1}`,
-      category: "dresses",
-      image: url
-    }))
-  ];
+  const [model, setModel] = useState<bodyPix.BodyPix | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [inputMethod, setInputMethod] = useState<'camera' | 'upload' | null>(null);
+  const [userImage, setUserImage] = useState<string | null>(null);
+  const [processedImage, setProcessedImage] = useState<string | null>(null);
 
-  // Load BodyPix model
+  const [allClothingItems, setAllClothingItems] = useState<ClothingItem[]>([]);
+  const [selectedClothing, setSelectedClothing] = useState<ClothingItem | null>(preSelected || null);
+  const [activeCategory, setActiveCategory] = useState<string>('all');
+  const [loadingClothing, setLoadingClothing] = useState(true);
+
+  const [clothingPosition, setClothingPosition] = useState<ClothingPosition>({ x: 0, y: 0, scale: 1, rotation: 0 });
+  const [mirrored, setMirrored] = useState(true);
+  const [showOriginal, setShowOriginal] = useState(false);
+
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const [showFavoriteNotification, setShowFavoriteNotification] = useState(false);
+
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importedDresses, setImportedDresses] = useState<string[]>([]);
+
+
+  // Load BodyPix Model
   useEffect(() => {
-    let net: bodyPix.BodyPix | null = null;
     const loadModel = async () => {
-      setLoading(true);
       try {
-        await tf.ready();
-        net = await bodyPix.load({
+        const net = await bodyPix.load({
           architecture: 'MobileNetV1',
           outputStride: 16,
           multiplier: 0.75,
           quantBytes: 2
         });
-        setBodySegmentation(net);
-      } catch (error) {
-        console.error("Failed to load BodyPix model:", error);
+        setModel(net);
+        setIsLoading(false);
+      } catch (err) {
+        console.error("Failed to load BodyPix model", err);
+        toast.error("Failed to load AI model");
+        setIsLoading(false);
       }
-      setLoading(false);
     };
     loadModel();
-    return () => {
-      if (net) {
-        net.dispose();
-      }
-    };
   }, []);
 
-  // Handle image upload
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  // Fetch Clothing Items
+  useEffect(() => {
+    const fetchItems = async () => {
+      try {
+        const items = await getClothingItems();
+        setAllClothingItems(items);
+      } catch (error) {
+        console.error("Error fetching clothing", error);
+        toast.error("Failed to load clothing items");
+      } finally {
+        setLoadingClothing(false);
+      }
+    };
+    fetchItems();
+  }, []);
+
+  // Fetch User Favorites
+  useEffect(() => {
+    const fetchFavorites = async () => {
+      const token = localStorage.getItem('token');
+      if (!token) return;
+      try {
+        const res = await axios.get('http://localhost:5000/api/users/favorites', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        setFavoriteIds(res.data);
+      } catch (error) {
+        console.error("Error fetching favorites", error);
+      }
+    };
+    fetchFavorites();
+  }, []);
+
+  // Handle Input Method Selection
+  const handleCameraCapture = useCallback(() => {
+    const imageSrc = webcamRef.current?.getScreenshot();
+    if (imageSrc) {
+      setUserImage(imageSrc);
+      setInputMethod('camera');
+    }
+  }, [webcamRef]);
+
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
     if (file) {
       const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          setUserImage(event.target.result as string);
-          setInputMethod('photo');
-          setProcessedImage(null);
-          setSelectedClothing(null);
-          setClothingPosition({ x: 0, y: 0, scale: 1 });
-        }
+      reader.onloadend = () => {
+        setUserImage(reader.result as string);
+        setInputMethod('upload');
+        setMirrored(false); // Usually uploads are not mirrored
       };
       reader.readAsDataURL(file);
     }
   };
 
-  // Process image
+  // Image Processing Logic
   const processImage = useCallback(async () => {
-    if (!bodySegmentation || !selectedClothing || !canvasRef.current) return;
+    if (!model || !userImage || !canvasRef.current) return;
 
-    setLoading(true);
+    const img = new Image();
+    img.src = userImage;
+    img.crossOrigin = 'anonymous';
 
-    try {
-      const canvas = canvasRef.current;
-      const ctx = canvas.getContext('2d');
+    img.onload = async () => {
+      canvasRef.current!.width = img.width;
+      canvasRef.current!.height = img.height;
+      const ctx = canvasRef.current!.getContext('2d');
       if (!ctx) return;
 
-      // Clear canvas
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Draw user image
-      if (inputMethod === 'photo' && userImage) {
-        const img = new Image();
-        img.src = userImage;
-        await new Promise<void>((resolve) => {
-          img.onload = () => {
-            canvas.width = img.width;
-            canvas.height = img.height;
-            ctx.save();
-            if (mirrored) {
-              ctx.translate(canvas.width, 0);
-              ctx.scale(-1, 1);
-            }
-            if (showOriginal) {
-              ctx.filter = 'grayscale(100%) blur(5px)'; // Visual indicator for "Before" mode if executed here, but we usually hide canvas for "Before"
-            }
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            ctx.restore();
-            resolve();
-          };
-        });
-      } else if (inputMethod === 'webcam' && webcamRef.current?.video) {
-        const video = webcamRef.current.video;
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        ctx.save();
-        if (mirrored) {
-          ctx.translate(canvas.width, 0);
-          ctx.scale(-1, 1);
-        }
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        ctx.restore();
+      // Draw original image
+      if (mirrored) {
+        ctx.translate(img.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(img, 0, 0);
+      if (mirrored) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0); // Reset transform
       }
 
-      if (!showOriginal) {
-        // Perform body segmentation
-        const segmentation = await bodySegmentation.segmentPerson(canvas, {
-          flipHorizontal: false,
-          internalResolution: 'medium',
-          segmentationThreshold: 0.7
-        });
-
-        // Create mask from segmentation
-        const mask = bodyPix.toMask(segmentation);
-
-        // Draw clothing
+      if (selectedClothing) {
+        // Simple overlay logic for now
+        // In a real app, this would use body segmentation to place it correctly
         const clothingImg = new Image();
-        clothingImg.crossOrigin = "anonymous";
         clothingImg.src = selectedClothing.image;
+        clothingImg.crossOrigin = 'anonymous';
+
         await new Promise<void>((resolve) => {
-          clothingImg.onload = () => {
-            const centerX = canvas.width / 2 + clothingPosition.x;
-            const centerY = canvas.height / 3 + clothingPosition.y;
-            const scaledWidth = clothingImg.width * clothingPosition.scale;
-            const scaledHeight = clothingImg.height * clothingPosition.scale;
-
-            ctx.save();
-            ctx.putImageData(mask, 0, 0);
-            ctx.globalCompositeOperation = 'source-in';
-
-            if (mirrored) {
-              ctx.translate(canvas.width, 0);
-              ctx.scale(-1, 1);
-            }
-            ctx.drawImage(
-              clothingImg,
-              centerX - scaledWidth / 2,
-              centerY - scaledHeight / 2,
-              scaledWidth,
-              scaledHeight
-            );
-
-            ctx.restore();
-
-            // Save the processed image for preview
-            setProcessedImage(canvas.toDataURL('image/png'));
-            resolve();
-          };
+          clothingImg.onload = () => resolve();
         });
+
+        // Calculate aspect ratio to fit on torso (simplified)
+        // Defaults
+        let targetWidth = img.width * 0.5 * clothingPosition.scale;
+        let targetHeight = (clothingImg.height / clothingImg.width) * targetWidth;
+
+        let targetX = (img.width - targetWidth) / 2 + (clothingPosition.x / 100 * img.width);
+        let targetY = (img.height * 0.3) + (clothingPosition.y / 100 * img.height); // Roughly chest area
+
+        ctx.drawImage(clothingImg, targetX, targetY, targetWidth, targetHeight);
       }
-    } catch (error) {
-      console.error("Error processing image:", error);
-    }
 
-    setLoading(false);
-  }, [bodySegmentation, selectedClothing, inputMethod, userImage, mirrored, showOriginal, clothingPosition]);
+      setProcessedImage(canvasRef.current!.toDataURL('image/png'));
+    };
+  }, [model, userImage, selectedClothing, clothingPosition, mirrored]);
 
-  // Re-process when dependencies change
   useEffect(() => {
-    if (selectedClothing && inputMethod) {
-      // Debounce could be applied here if needed, but for now direct call on state change
-      // Use a timeout to prevent rapid-fire bodypix calls during slider drag? 
-      // For now, let's just run it. If performance issues, we add debounce.
-      const timer = setTimeout(() => {
-        processImage();
-      }, 50);
-      return () => clearTimeout(timer);
+    if (userImage) {
+      processImage();
     }
-  }, [selectedClothing, inputMethod, processImage]);
+  }, [userImage, selectedClothing, clothingPosition, processImage]);
 
 
-  // Handle clothing selection
+  // Actions
   const handleSelectClothing = (item: ClothingItem) => {
     if (selectedClothing?.id === item.id) {
       setSelectedClothing(null);
-      setProcessedImage(null);
     } else {
       setSelectedClothing(item);
+      setClothingPosition({ x: 0, y: 0, scale: 1, rotation: 0 }); // Reset position on new item
     }
   };
 
-  const adjustClothing = (axis: keyof ClothingPosition, value: number) => {
-    setClothingPosition(prev => ({ ...prev, [axis]: value }));
+  const adjustClothing = (type: keyof ClothingPosition, value: number) => {
+    setClothingPosition(prev => ({ ...prev, [type]: value }));
   };
 
   const resetAdjustment = () => {
-    setClothingPosition({ x: 0, y: 0, scale: 1 });
+    setClothingPosition({ x: 0, y: 0, scale: 1, rotation: 0 });
   };
 
   const saveSnapshot = () => {
-    if (!processedImage) return;
-    const link = document.createElement('a');
-    link.download = 'virtual-try-on-snapshot.png';
-    link.href = processedImage;
-    link.click();
-  };
-
-  // Add to favorites
-  const addToFavorites = () => {
-    if (!selectedClothing) return;
-
-    if (!favoriteItems.some(item => item.id === selectedClothing.id)) {
-      setFavoriteItems([...favoriteItems, selectedClothing]);
-      setShowFavoriteNotification(true);
-      setTimeout(() => setShowFavoriteNotification(false), 3000);
+    if (processedImage) {
+      const link = document.createElement('a');
+      link.href = processedImage;
+      link.download = `try-on-${Date.now()}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast.success("Snapshot saved!");
     }
   };
 
+  const saveToHistory = async () => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      toast.error("Please login to save history");
+      return;
+    }
+    if (!processedImage || !selectedClothing) return;
 
-  // --- Subcomponents ---
+    try {
+      await axios.post('http://localhost:5000/api/users/history', {
+        image: processedImage,
+        clothingId: selectedClothing.id
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      toast.success("Saved to Try-On History");
+    } catch (error) {
+      console.error("Error saving history", error);
+      toast.error("Failed to save history");
+    }
+  };
 
+  const toggleFavorite = async (item: ClothingItem) => {
+    const token = localStorage.getItem('token');
+    const isFav = favoriteIds.includes(item.id.toString());
+
+    if (!token) {
+      toast.error("Please login to manage favorites");
+      return;
+    }
+
+    try {
+      if (isFav) {
+        await axios.delete(`http://localhost:5000/api/users/favorites/${item.id}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        setFavoriteIds(prev => prev.filter(id => id !== item.id.toString()));
+        toast.success("Removed from favorites");
+      } else {
+        await axios.post('http://localhost:5000/api/users/favorites', {
+          clothingId: item.id.toString()
+        }, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        setFavoriteIds(prev => [...prev, item.id.toString()]);
+        setShowFavoriteNotification(true);
+        setTimeout(() => setShowFavoriteNotification(false), 3000);
+      }
+    } catch (error) {
+      console.error("Error toggling favorite", error);
+      toast.error("Failed to update favorite");
+    }
+  };
+
+  // Import Modal Component
   const DressImportModal = ({ isOpen, onClose, onImport }: { isOpen: boolean; onClose: () => void; onImport: (url: string) => void }) => {
     const [url, setUrl] = useState('');
     if (!isOpen) return null;
@@ -284,6 +298,7 @@ const VirtualTryOn = () => {
       </div>
     );
   };
+
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] overflow-x-hidden font-sans">
@@ -317,7 +332,7 @@ const VirtualTryOn = () => {
                 {inputMethod && (
                   <>
                     <button onClick={() => setMirrored(!mirrored)} className={`p-3 rounded-full backdrop-blur-md transition-all shadow-lg border border-white/40 ${mirrored ? 'bg-blue-500 text-white' : 'bg-white/80 text-gray-700 hover:bg-white'}`}>
-                      <Mirror size={20} />
+                      <FlipHorizontal size={20} />
                     </button>
                     <button
                       onMouseDown={() => setShowOriginal(true)}
@@ -334,66 +349,87 @@ const VirtualTryOn = () => {
 
               <div className="flex gap-2 pointer-events-auto">
                 {inputMethod && (
-                  <button onClick={saveSnapshot} disabled={!processedImage} className="p-3 bg-white/80 text-gray-700 rounded-full backdrop-blur-md hover:bg-white transition-all shadow-lg border border-white/40 disabled:opacity-50">
-                    <Camera size={20} />
+                  <>
+                    <button onClick={saveToHistory} disabled={!processedImage} className="p-3 bg-white/80 text-gray-700 rounded-full backdrop-blur-md hover:bg-white transition-all shadow-lg border border-white/40 disabled:opacity-50" title="Save to History">
+                      <Clock size={20} />
+                    </button>
+                    <button onClick={saveSnapshot} disabled={!processedImage} className="p-3 bg-white/80 text-gray-700 rounded-full backdrop-blur-md hover:bg-white transition-all shadow-lg border border-white/40 disabled:opacity-50" title="Download Snapshot">
+                      <Camera size={20} />
+                    </button>
+                  </>
+                )}
+                {inputMethod && (
+                  <button onClick={() => {
+                    setUserImage(null); setInputMethod(null); setProcessedImage(null); setSelectedClothing(null);
+                  }} className="p-3 bg-white/80 text-red-500 rounded-full backdrop-blur-md hover:bg-white transition-all shadow-lg border border-white/40">
+                    <X size={20} />
                   </button>
                 )}
-                <button onClick={() => {
-                  setUserImage(null); setInputMethod(null); setProcessedImage(null); setSelectedClothing(null);
-                }} className="p-3 bg-white/80 text-red-500 rounded-full backdrop-blur-md hover:bg-white transition-all shadow-lg border border-white/40">
-                  <X size={20} />
-                </button>
               </div>
             </div>
 
-            {/* Main Canvas / Image Area */}
-            <div className="flex-1 relative flex items-center justify-center bg-gray-50/50">
-              {loading && (
-                <div className="absolute inset-0 z-50 flex items-center justify-center bg-white/60 backdrop-blur-sm">
-                  <div className="flex flex-col items-center">
-                    <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-2" />
-                    <p className="text-sm font-medium text-gray-600">Processing AI...</p>
-                  </div>
+            {/* Canvas / Camera Area */}
+            <div className="flex-1 relative bg-gray-50 flex items-center justify-center overflow-hidden">
+              {isLoading ? (
+                <div className="flex flex-col items-center">
+                  <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4" />
+                  <p className="text-gray-500 animate-pulse">Loading AI Model...</p>
                 </div>
-              )}
-
-              {/* Empty State */}
-              {!inputMethod && (
-                <div className="text-center p-10">
-                  <div className="w-24 h-24 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6 text-blue-500">
-                    <ImageIcon size={40} />
+              ) : !inputMethod ? (
+                <div className="text-center space-y-6 max-w-md px-6">
+                  <div className="w-24 h-24 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <Sparkles className="w-10 h-10 text-blue-500" />
                   </div>
-                  <h2 className="text-2xl font-bold text-gray-800 mb-2">Start your styling session</h2>
-                  <p className="text-gray-500 mb-8 max-w-sm mx-auto">Upload a photo to see how our collection looks on you instantly.</p>
+                  <h2 className="text-2xl font-bold text-gray-800">Ready to Try On?</h2>
+                  <p className="text-gray-500">Choose how you want to start your virtual fitting session.</p>
 
-                  <div className="flex gap-4 justify-center">
-                    <button onClick={() => fileInputRef.current?.click()} className="px-8 py-4 bg-gray-900 text-white rounded-2xl font-medium hover:scale-105 transition-transform shadow-xl flex items-center gap-3">
-                      <Upload size={20} />
-                      Upload Photo
+                  <div className="grid grid-cols-2 gap-4 mt-8">
+                    <button onClick={() => setInputMethod('camera')} className="flex flex-col items-center gap-3 p-6 bg-white rounded-2xl border border-gray-100 shadow-xl hover:shadow-2xl hover:border-blue-500 hover:scale-105 transition-all group">
+                      <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center group-hover:bg-blue-600 transition-colors">
+                        <Camera className="w-6 h-6 text-blue-600 group-hover:text-white" />
+                      </div>
+                      <span className="font-semibold text-gray-700">Live Camera</span>
                     </button>
-                    <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+                    <button onClick={() => fileInputRef.current?.click()} className="flex flex-col items-center gap-3 p-6 bg-white rounded-2xl border border-gray-100 shadow-xl hover:shadow-2xl hover:border-purple-500 hover:scale-105 transition-all group">
+                      <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center group-hover:bg-purple-600 transition-colors">
+                        <Upload className="w-6 h-6 text-purple-600 group-hover:text-white" />
+                      </div>
+                      <span className="font-semibold text-gray-700">Upload Photo</span>
+                    </button>
+                    <input type="file" ref={fileInputRef} onChange={handleFileUpload} accept="image/*" className="hidden" />
                   </div>
                 </div>
-              )}
-
-              {/* Content */}
-              {inputMethod && (
-                <div className="relative w-full h-full flex items-center justify-center p-4">
-                  {/* Base Layer (Webcam or Image) */}
-                  <div className={`relative max-h-full max-w-full rounded-2xl overflow-hidden shadow-sm transition-all duration-300 ${mirrored ? '-scale-x-100' : ''}`}>
-                    {inputMethod === 'photo' && userImage && (
-                      <img src={userImage} alt="Base" className="max-h-[70vh] object-contain" />
-                    )}
-                    {/* Canvas Layer (The Trial Result) */}
-                    <canvas
-                      ref={canvasRef}
-                      className={`absolute inset-0 w-full h-full object-contain pointer-events-none transition-opacity duration-200 ${showOriginal ? 'opacity-0' : 'opacity-100'}`}
+              ) : (
+                <div className="relative w-full h-full flex items-center justify-center bg-black">
+                  {/* Hidden Camera used for capture */}
+                  {inputMethod === 'camera' && !userImage && (
+                    <Webcam
+                      ref={webcamRef}
+                      audio={false}
+                      screenshotFormat="image/jpeg"
+                      className="absolute inset-0 w-full h-full object-cover"
+                      onUserMedia={() => setTimeout(handleCameraCapture, 1000)} // Auto capture after 1s for demo simplicity or use button
                     />
-                    {/* Separate Image tag for processed result if we want better clarity or don't want to rely solely on canvas redraws */}
-                    {processedImage && !showOriginal && (
-                      <img src={processedImage} alt="TryOn" className="absolute inset-0 w-full h-full object-contain pointer-events-none" />
-                    )}
-                  </div>
+                  )}
+                  {/* If we have an image, we show the canvas */}
+                  {(userImage || processedImage) && (
+                    <>
+                      <img
+                        src={showOriginal ? userImage! : (processedImage || userImage!)}
+                        alt="Try On"
+                        className={`max-w-full max-h-full object-contain transition-all duration-300 ${mirrored && !processedImage ? 'scale-x-[-1]' : ''}`}
+                      />
+                      {/* Hidden canvas for processing */}
+                      <canvas ref={canvasRef} className="hidden" />
+                    </>
+                  )}
+
+                  {/* Capture button for camera mode if not auto */}
+                  {inputMethod === 'camera' && !userImage && (
+                    <button onClick={handleCameraCapture} className="absolute bottom-10 left-1/2 -translate-x-1/2 bg-white rounded-full p-4 shadow-xl z-30 hover:scale-110 transition">
+                      <div className="w-16 h-16 border-4 border-blue-500 rounded-full" />
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -409,8 +445,8 @@ const VirtualTryOn = () => {
                     <button onClick={resetAdjustment} className="p-2 text-gray-500 hover:text-blue-500 hover:bg-blue-50 rounded-lg transition" title="Reset">
                       <RotateCcw size={16} />
                     </button>
-                    <button onClick={addToFavorites} className={`p-2 rounded-lg transition ${favoriteItems.some(i => i.id === selectedClothing.id) ? 'text-pink-500 bg-pink-50' : 'text-gray-400 hover:bg-gray-100'}`}>
-                      <Heart size={18} fill={favoriteItems.some(i => i.id === selectedClothing.id) ? "currentColor" : "none"} />
+                    <button onClick={() => toggleFavorite(selectedClothing)} className={`p-2 rounded-lg transition ${favoriteIds.includes(selectedClothing.id.toString()) ? 'text-pink-500 bg-pink-50' : 'text-gray-400 hover:bg-gray-100'}`}>
+                      <Heart size={18} fill={favoriteIds.includes(selectedClothing.id.toString()) ? "currentColor" : "none"} />
                     </button>
                   </div>
                 </div>
@@ -468,7 +504,7 @@ const VirtualTryOn = () => {
               </button>
             </div>
 
-            {/* Categories (Optional, could be tabs) */}
+            {/* Categories */}
             <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
               {['all', 'tops', 'bottoms', 'dresses'].map(cat => (
                 <button
@@ -484,34 +520,44 @@ const VirtualTryOn = () => {
               ))}
             </div>
 
-            {/* Clothing Grid */}
             <div className="flex-1 bg-white/60 backdrop-blur-xl rounded-2xl p-4 shadow-lg border border-white/50 overflow-y-auto min-h-[400px]">
-              <div className="grid grid-cols-2 gap-3">
-                {clothingItems.filter(i => activeCategory === 'all' || i.category === activeCategory).map(item => (
-                  <div
-                    key={item.id}
-                    onClick={() => handleSelectClothing(item)}
-                    className={`group relative aspect-[3/4] rounded-xl overflow-hidden cursor-pointer transition-all duration-300 border-2 ${selectedClothing?.id === item.id
-                      ? 'border-blue-500 shadow-blue-200 shadow-xl scale-[1.02]'
-                      : 'border-transparent hover:border-gray-200 hover:shadow-lg'
-                      }`}
-                  >
-                    <div className="absolute inset-0 bg-gray-100">
-                      <img src={item.image} alt={item.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-                    </div>
+              {loadingClothing ? (
+                <div className="flex items-center justify-center h-full">
+                  <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  {allClothingItems.filter(i => activeCategory === 'all' || i.category === activeCategory).map(item => (
+                    <div
+                      key={item.id}
+                      onClick={() => handleSelectClothing(item)}
+                      className={`group relative aspect-[3/4] rounded-xl overflow-hidden cursor-pointer transition-all duration-300 border-2 ${selectedClothing?.id === item.id
+                        ? 'border-blue-500 shadow-blue-200 shadow-xl scale-[1.02]'
+                        : 'border-transparent hover:border-gray-200 hover:shadow-lg'
+                        }`}
+                    >
+                      <div className="absolute inset-0 bg-gray-100">
+                        <img src={item.image} alt={item.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                      </div>
 
-                    {/* Overlay Info */}
-                    <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-3 pt-8 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <p className="text-white text-sm font-medium truncate">{item.name}</p>
-                    </div>
+                      {/* Overlay Info */}
+                      <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-3 pt-8 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <p className="text-white text-sm font-medium truncate">{item.name}</p>
+                      </div>
 
-                    {/* Selected Indicator */}
-                    {selectedClothing?.id === item.id && (
-                      <div className="absolute top-2 right-2 bg-blue-500 w-3 h-3 rounded-full shadow-lg ring-2 ring-white" />
-                    )}
-                  </div>
-                ))}
-              </div>
+                      {/* Selected Indicator */}
+                      {selectedClothing?.id === item.id && (
+                        <div className="absolute top-2 right-2 bg-blue-500 w-3 h-3 rounded-full shadow-lg ring-2 ring-white" />
+                      )}
+                    </div>
+                  ))}
+                  {importedDresses.map((url, idx) => (
+                    <div key={`imported-${idx}`} className="group relative aspect-[3/4] rounded-xl overflow-hidden cursor-pointer border-2 border-dashed border-gray-300">
+                      <img src={url} alt="Imported" className="w-full h-full object-cover" />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </motion.div>
 
