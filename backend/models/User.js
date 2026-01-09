@@ -15,8 +15,14 @@ const userSchema = mongoose.Schema(
         },
         password: {
             type: String,
-            required: true,
+            required: false, // Changed from true to false for Google Auth users
         },
+        googleId: {
+            type: String,
+            unique: true,
+            sparse: true, // Allows null/undefined values to not conflict
+        },
+        avatar: String,
         resetPasswordToken: String,
         resetPasswordExpire: Date,
         favorites: [{

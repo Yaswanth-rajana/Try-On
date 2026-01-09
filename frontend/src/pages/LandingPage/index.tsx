@@ -58,6 +58,10 @@ const LandingPage = () => {
     navigate('/login');
   };
 
+  const handleSignIn = () => {
+    navigate('/login');
+  };
+
   const handleGetStarted = () => {
     navigate('/signup');
   };
@@ -96,9 +100,12 @@ const LandingPage = () => {
               <button onClick={() => scrollToSection('testimonials')} className="text-neutral-700 hover:text-blue-600 transition-colors">
                 Testimonials
               </button>
+              <button onClick={handleSignIn} className="text-neutral-700 hover:text-blue-600 transition-colors font-medium">
+                Sign In
+              </button>
               <Button
                 onClick={handleGetStarted}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-6"
+                className="bg-blue-600 hover:bg-blue-700 text-white px-6 transition-all duration-300 hover:rounded-full"
               >
                 Get Started
               </Button>
@@ -144,9 +151,12 @@ const LandingPage = () => {
                 <button onClick={() => scrollToSection('testimonials')} className="text-neutral-700 hover:text-blue-600 transition-colors py-2">
                   Testimonials
                 </button>
+                <button onClick={handleSignIn} className="text-neutral-700 hover:text-blue-600 transition-colors py-2 font-medium">
+                  Sign In
+                </button>
                 <Button
                   onClick={handleGetStarted}
-                  className="bg-blue-600 hover:bg-blue-700 text-white w-full"
+                  className="bg-blue-600 hover:bg-blue-700 text-white w-full transition-all duration-300 hover:rounded-full"
                 >
                   Get Started
                 </Button>

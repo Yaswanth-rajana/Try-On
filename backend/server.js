@@ -11,7 +11,7 @@ const connectDB = require('./config/db');
 dotenv.config();
 
 // Verify essential environment variables
-const requiredEnv = ['JWT_SECRET', 'MONGO_URI', 'PORT'];
+const requiredEnv = ['JWT_SECRET', 'MONGO_URI', 'PORT', 'GOOGLE_CLIENT_ID'];
 const missingEnv = requiredEnv.filter(env => !process.env[env]);
 
 if (missingEnv.length > 0) {

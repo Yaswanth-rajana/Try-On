@@ -57,6 +57,61 @@ exports.signup = async (req, res) => {
     }
 };
 
+// Google Auth
+const axios = require('axios');
+
+exports.googleAuth = async (req, res) => {
+    const { token } = req.body;
+
+    try {
+        // Verify Access Token via Google UserInfo Endpoint
+        const googleRes = await axios.get(`https://www.googleapis.com/oauth2/v3/userinfo`, {
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        });
+
+        const { name, email, picture, sub, email_verified } = googleRes.data;
+
+        if (!email_verified) {
+            return res.status(401).json({ message: 'Google email not verified' });
+        }
+
+        let user = await User.findOne({ email });
+
+        if (user) {
+            // Update existing user with googleId/avatar if missing
+            if (!user.googleId) {
+                user.googleId = sub;
+                // Only update avatar if user doesn't have one (though our schema is simple so we might just overwrite or check)
+                if (!user.avatar) user.avatar = picture;
+                await user.save();
+            }
+        } else {
+            // Create new user
+            user = await User.create({
+                name,
+                email,
+                googleId: sub,
+                avatar: picture,
+                password: crypto.randomBytes(16).toString('hex') + 'Aa1!', // Random secure password for Google users
+            });
+        }
+
+        res.status(200).json({
+            _id: user.id,
+            name: user.name,
+            email: user.email,
+            avatar: user.avatar,
+            token: generateToken(user.id),
+        });
+
+    } catch (error) {
+        console.error('Google Auth Error:', error.response?.data || error.message);
+        res.status(401).json({ message: 'Google authentication failed: Invalid token' });
+    }
+};
+
 // @desc    Authenticate a user
 // @route   POST /api/auth/login
 // @access  Public
@@ -81,6 +136,7 @@ exports.login = async (req, res) => {
                 _id: user.id,
                 name: user.name,
                 email: user.email,
+                avatar: user.avatar,
                 token: generateToken(user.id),
             });
         } else {

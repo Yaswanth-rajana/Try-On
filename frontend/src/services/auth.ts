@@ -19,6 +19,23 @@ export class AuthService {
     return response.json();
   }
 
+  static async googleLogin(token: string) {
+    const response = await fetch(`${this.BASE_URL}/api/auth/google`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ token }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.message || 'Google login failed');
+    }
+
+    return response.json();
+  }
+
   static logout() {
     localStorage.removeItem('auth_token');
     localStorage.removeItem('user');
