@@ -2,6 +2,8 @@ const crypto = require('crypto');
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
 const sendEmail = require('../utils/sendEmail');
+const speakeasy = require('speakeasy');
+const QRCode = require('qrcode');
 
 // Generate JWT
 const generateToken = (id) => {
@@ -132,6 +134,15 @@ exports.login = async (req, res) => {
         const user = await User.findOne({ email });
 
         if (user && (await user.matchPassword(password))) {
+            // Check if 2FA is enabled
+            if (user.twoFactorEnabled) {
+                return res.json({
+                    _id: user.id,
+                    twoFactorRequired: true,
+                    email: user.email
+                });
+            }
+
             res.json({
                 _id: user.id,
                 name: user.name,
@@ -141,6 +152,87 @@ exports.login = async (req, res) => {
             });
         } else {
             res.status(401).json({ message: 'Invalid credentials' });
+        }
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// @desc    Generate 2FA Secret
+// @route   POST /api/auth/2fa/generate
+// @access  Private
+exports.generate2FA = async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id);
+
+        const secret = speakeasy.generateSecret({
+            name: `TryOn App (${user.email})`
+        });
+
+        user.twoFactorSecret = secret.base32;
+        await user.save();
+
+        QRCode.toDataURL(secret.otpauth_url, (err, data_url) => {
+            if (err) {
+                return res.status(500).json({ message: 'Error generating QR code' });
+            }
+            res.json({ secret: secret.base32, qrCode: data_url });
+        });
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// @desc    Verify 2FA Token (Enable 2FA)
+// @route   POST /api/auth/2fa/verify
+// @access  Private
+exports.verify2FA = async (req, res) => {
+    const { token } = req.body;
+    try {
+        const user = await User.findById(req.user.id);
+        const verified = speakeasy.totp.verify({
+            secret: user.twoFactorSecret,
+            encoding: 'base32',
+            token
+        });
+
+        if (verified) {
+            user.twoFactorEnabled = true;
+            await user.save();
+            res.json({ message: '2FA Enabled Successfully' });
+        } else {
+            res.status(400).json({ message: 'Invalid 2FA Token' });
+        }
+    } catch (error) {
+        res.status(500).json({ message: error.message });
+    }
+};
+
+// @desc    Validate 2FA for Login
+// @route   POST /api/auth/2fa/validate
+// @access  Public
+exports.validate2FA = async (req, res) => {
+    const { userId, token } = req.body;
+    try {
+        const user = await User.findById(userId);
+        if (!user) return res.status(404).json({ message: 'User not found' });
+
+        const verified = speakeasy.totp.verify({
+            secret: user.twoFactorSecret,
+            encoding: 'base32',
+            token
+        });
+
+        if (verified) {
+            res.json({
+                _id: user.id,
+                name: user.name,
+                email: user.email,
+                avatar: user.avatar,
+                token: generateToken(user.id),
+            });
+        } else {
+            res.status(400).json({ message: 'Invalid 2FA Token' });
         }
     } catch (error) {
         res.status(500).json({ message: error.message });

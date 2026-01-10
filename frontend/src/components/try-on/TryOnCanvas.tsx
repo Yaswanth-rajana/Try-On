@@ -41,6 +41,11 @@ interface TryOnCanvasProps {
     toggleFavorite: (item: ClothingItem) => void;
     favoriteIds: string[];
     onToggleImageMode: () => void;
+    blendMode: 'normal' | 'multiply';
+    setBlendMode: (mode: 'normal' | 'multiply') => void;
+
+    isLive: boolean;
+    onToggleLive: () => void;
 }
 
 const TryOnCanvas: React.FC<TryOnCanvasProps> = ({
@@ -67,7 +72,13 @@ const TryOnCanvas: React.FC<TryOnCanvasProps> = ({
     resetAdjustment,
     toggleFavorite,
     favoriteIds,
-    onToggleImageMode
+
+    onToggleImageMode,
+    blendMode,
+
+    setBlendMode,
+    isLive,
+    onToggleLive
 }) => {
     return (
         <motion.div
@@ -111,6 +122,18 @@ const TryOnCanvas: React.FC<TryOnCanvasProps> = ({
                             </button>
                         </>
                     )}
+
+                    {/* Live Toggle */}
+                    {inputMethod === 'camera' && (
+                        <button
+                            onClick={onToggleLive}
+                            className={`p-3 rounded-full backdrop-blur-md transition-all shadow-lg border border-white/40 ${isLive ? 'bg-red-500 text-white animate-pulse' : 'bg-white/80 text-gray-700 hover:bg-white'}`}
+                            title={isLive ? "Stop Live Mode" : "Start Live Mode"}
+                        >
+                            <Camera size={20} />
+                        </button>
+                    )}
+
                     {inputMethod && (
                         <button onClick={onReset} className="p-3 bg-white/80 text-red-500 rounded-full backdrop-blur-md hover:bg-white transition-all shadow-lg border border-white/40">
                             <X size={20} />
@@ -159,11 +182,31 @@ const TryOnCanvas: React.FC<TryOnCanvasProps> = ({
                                 audio={false}
                                 screenshotFormat="image/jpeg"
                                 className="absolute inset-0 w-full h-full object-cover"
-                                onUserMedia={() => setTimeout(onCameraCapture, 1000)} // Auto capture after 1s
+                                onUserMedia={() => {
+                                    if (!isLive) setTimeout(onCameraCapture, 1000)
+                                }} // Auto capture after 1s ONLY if not live
                             />
                         )}
-                        {/* If we have an image, we show the canvas/image */}
-                        {(userImage || processedImage) && (
+                        {/* In Live mode, we also need the webcam visible but maybe hidden behind canvas? 
+                            Actually for live mode, we draw video + clothes to canvasRef. 
+                            So we need webcam to exist but be hidden, and canvasRef to be visible.
+                        */}
+                        {isLive && (
+                            <>
+                                <Webcam
+                                    ref={webcamRef}
+                                    audio={false}
+                                    className="hidden" // Hidden source
+                                />
+                                <canvas
+                                    ref={canvasRef}
+                                    className={`max-w-full max-h-full object-contain ${mirrored ? 'scale-x-[-1]' : ''}`}
+                                />
+                            </>
+                        )}
+
+                        {/* If we have an image (static capture), we show the canvas/image */}
+                        {!isLive && (userImage || processedImage) && (
                             <>
                                 <img
                                     src={showOriginal ? userImage! : (processedImage || userImage!)}
@@ -175,8 +218,8 @@ const TryOnCanvas: React.FC<TryOnCanvasProps> = ({
                             </>
                         )}
 
-                        {/* Capture button for camera mode if not auto */}
-                        {inputMethod === 'camera' && !userImage && (
+                        {/* Capture button for camera mode if not auto and not live */}
+                        {inputMethod === 'camera' && !userImage && !isLive && (
                             <button onClick={onCameraCapture} className="absolute bottom-10 left-1/2 -translate-x-1/2 bg-white rounded-full p-4 shadow-xl z-30 hover:scale-110 transition">
                                 <div className="w-16 h-16 border-4 border-blue-500 rounded-full" />
                             </button>
@@ -186,18 +229,22 @@ const TryOnCanvas: React.FC<TryOnCanvasProps> = ({
             </div>
 
             {/* Adjustments Panel (Floating Bottom) */}
-            {selectedClothing && inputMethod && (
-                <AdjustmentControls
-                    selectedClothing={selectedClothing}
-                    clothingPosition={clothingPosition}
-                    adjustClothing={adjustClothing}
-                    resetAdjustment={resetAdjustment}
-                    toggleFavorite={toggleFavorite}
-                    favoriteIds={favoriteIds}
-                    onToggleImageMode={onToggleImageMode}
-                />
-            )}
-        </motion.div>
+            {
+                selectedClothing && inputMethod && (
+                    <AdjustmentControls
+                        selectedClothing={selectedClothing}
+                        clothingPosition={clothingPosition}
+                        adjustClothing={adjustClothing}
+                        resetAdjustment={resetAdjustment}
+                        toggleFavorite={toggleFavorite}
+                        favoriteIds={favoriteIds}
+                        onToggleImageMode={onToggleImageMode}
+                        blendMode={blendMode}
+                        setBlendMode={setBlendMode}
+                    />
+                )
+            }
+        </motion.div >
     );
 };
 

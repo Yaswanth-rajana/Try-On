@@ -119,8 +119,30 @@ const LoginPage = () => {
     return Object.keys(newErrors).length === 0;
   };
 
+  // Added state for 2FA
+  const [show2FAInput, setShow2FAInput] = useState(false);
+  const [userIdFor2FA, setUserIdFor2FA] = useState('');
+  const [twoFactorCode, setTwoFactorCode] = useState('');
+
+  const handle2FASubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    try {
+      const data = await AuthService.validate2FA(userIdFor2FA, twoFactorCode);
+      localStorage.setItem('auth_token', data.token);
+      localStorage.setItem('user', JSON.stringify(data));
+      setIsSuccess(true);
+      setTimeout(() => navigate('/virtual-try-on'), 1500);
+    } catch (error: any) {
+      setErrors({ email: error.message || 'Invalid 2FA Code' });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (show2FAInput) return handle2FASubmit(e);
     if (!validateForm()) return;
 
     setIsLoading(true);
@@ -128,6 +150,13 @@ const LoginPage = () => {
 
     try {
       const data = await AuthService.login(formData.email, formData.password);
+
+      if (data.twoFactorRequired) {
+        setUserIdFor2FA(data._id);
+        setShow2FAInput(true);
+        setIsLoading(false);
+        return;
+      }
 
       // Store token and user data
       localStorage.setItem('auth_token', data.token);
@@ -247,29 +276,44 @@ const LoginPage = () => {
               />
 
               <div className="relative">
-                <FloatingInput
-                  id="password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  label="Password"
-                  value={formData.password}
-                  onChange={handleInputChange}
-                  error={errors.password}
-                  showPasswordToggle
-                  onTogglePassword={() => setShowPassword(!showPassword)}
-                  isPasswordVisible={showPassword}
-                  delay={0.4}
-                />
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.5 }}
-                  className="absolute right-0 -bottom-6"
-                >
-                  <Link to="/forgot-password" className="text-xs text-gray-500 hover:text-indigo-600 transition-colors">
-                    Forgot Password?
-                  </Link>
-                </motion.div>
+                {show2FAInput ? (
+                  <FloatingInput
+                    id="2fa"
+                    name="2fa"
+                    type="text"
+                    label="Authentication Code (2FA)"
+                    value={twoFactorCode}
+                    onChange={(e: any) => setTwoFactorCode(e.target.value)}
+                    error={errors.email} // Use email error slot for general form error
+                    delay={0.3}
+                  />
+                ) : (
+                  <>
+                    <FloatingInput
+                      id="password"
+                      name="password"
+                      type={showPassword ? 'text' : 'password'}
+                      label="Password"
+                      value={formData.password}
+                      onChange={handleInputChange}
+                      error={errors.password}
+                      showPasswordToggle
+                      onTogglePassword={() => setShowPassword(!showPassword)}
+                      isPasswordVisible={showPassword}
+                      delay={0.4}
+                    />
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ delay: 0.5 }}
+                      className="absolute right-0 -bottom-6"
+                    >
+                      <Link to="/forgot-password" className="text-xs text-gray-500 hover:text-indigo-600 transition-colors">
+                        Forgot Password?
+                      </Link>
+                    </motion.div>
+                  </>
+                )}
               </div>
             </div>
 

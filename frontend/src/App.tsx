@@ -12,6 +12,7 @@ import ProtectedRoute from './components/common/ProtectedRoute';
 
 // Layout
 import { Layout } from './components/layout';
+import { AuthProvider } from './contexts/AuthContext';
 
 // Lazy Loaded Pages
 const LandingPage = React.lazy(() => import('./pages/LandingPage/index'));
@@ -22,6 +23,9 @@ const ResetPassword = React.lazy(() => import('./pages/Auth/ResetPassword'));
 const VirtualTryOn = React.lazy(() => import('./pages/TryOn/VirtualTryOn'));
 const Favourites = React.lazy(() => import('./pages/TryOn/Favourites'));
 const History = React.lazy(() => import('./pages/TryOn/History'));
+const Profile = React.lazy(() => import('./pages/User/Profile'));
+
+
 
 const AnimatedRoutes = () => {
   const location = useLocation();
@@ -58,6 +62,13 @@ const AnimatedRoutes = () => {
             </Layout>
           </ProtectedRoute>
         } />
+        <Route path="/profile" element={
+          <ProtectedRoute>
+            <Layout>
+              <Profile />
+            </Layout>
+          </ProtectedRoute>
+        } />
       </Routes>
     </AnimatePresence>
   );
@@ -66,16 +77,18 @@ const AnimatedRoutes = () => {
 function App() {
   return (
     <ErrorBoundary>
-      <Router>
-        <SkipToContent />
-        <ScrollToTop />
-        <ToastProvider />
-        <div className="App">
-          <Suspense fallback={<LoadingSpinner />}>
-            <AnimatedRoutes />
-          </Suspense>
-        </div>
-      </Router>
+      <AuthProvider>
+        <Router>
+          <SkipToContent />
+          <ScrollToTop />
+          <ToastProvider />
+          <div className="App">
+            <Suspense fallback={<LoadingSpinner />}>
+              <AnimatedRoutes />
+            </Suspense>
+          </div>
+        </Router>
+      </AuthProvider>
     </ErrorBoundary>
   );
 }

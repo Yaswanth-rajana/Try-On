@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sliders, Layers, RotateCcw, Heart } from 'lucide-react';
+import { Sliders, Layers, RotateCcw, Heart, Droplets } from 'lucide-react';
 import { ClothingItem } from '../../types';
 
 interface ClothingPosition {
@@ -17,6 +17,8 @@ interface AdjustmentControlsProps {
     toggleFavorite: (item: ClothingItem) => void;
     favoriteIds: string[];
     onToggleImageMode: () => void;
+    blendMode: 'normal' | 'multiply';
+    setBlendMode: (mode: 'normal' | 'multiply') => void;
 }
 
 const AdjustmentControls: React.FC<AdjustmentControlsProps> = ({
@@ -26,13 +28,15 @@ const AdjustmentControls: React.FC<AdjustmentControlsProps> = ({
     resetAdjustment,
     toggleFavorite,
     favoriteIds,
-    onToggleImageMode
+    onToggleImageMode,
+    blendMode,
+    setBlendMode
 }) => {
     const isShowingOriginal = selectedClothing.image === selectedClothing.originalImageUrl;
     const hasAlternateImage = selectedClothing.originalImageUrl && selectedClothing.transparentImageUrl && selectedClothing.originalImageUrl !== selectedClothing.transparentImageUrl;
 
     return (
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 w-[90%] max-w-md bg-white/90 backdrop-blur-xl rounded-2xl border border-white/50 shadow-2xl p-4 z-30 transition-all duration-300">
+        <div className="w-[95%] max-w-xl mx-auto mb-4 bg-white/95 backdrop-blur-md rounded-2xl border border-gray-200 shadow-[0_8px_30px_rgb(0,0,0,0.12)] p-4 z-30 transition-all duration-300 transform">
             <div className="flex items-center justify-between mb-4">
                 <h3 className="font-semibold text-gray-700 flex items-center gap-2">
                     <Sliders size={18} /> Adjust Fit
@@ -48,6 +52,16 @@ const AdjustmentControls: React.FC<AdjustmentControlsProps> = ({
                             <Layers size={18} />
                         </button>
                     )}
+
+                    {/* Blend Mode Toggle (Multiply) */}
+                    <button
+                        onClick={() => setBlendMode(blendMode === 'normal' ? 'multiply' : 'normal')}
+                        className={`p-2 rounded-lg transition ${blendMode === 'multiply' ? 'bg-purple-100 text-purple-600' : 'text-gray-500 hover:bg-gray-100'}`}
+                        title={blendMode === 'multiply' ? "Disable Blend" : "Blend with Body (Multiply)"}
+                    >
+                        <Droplets size={18} />
+                    </button>
+
                     <button onClick={resetAdjustment} className="p-2 text-gray-500 hover:text-blue-500 hover:bg-blue-50 rounded-lg transition" title="Reset">
                         <RotateCcw size={16} />
                     </button>

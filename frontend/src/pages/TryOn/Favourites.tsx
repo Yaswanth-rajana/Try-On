@@ -111,7 +111,7 @@ const Favourites: React.FC = () => {
         <AnimatePresence mode='wait'>
           {loading ? (
             <div className="flex justify-center py-20">
-              <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
+              <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" aria-label="Loading favorites..." />
             </div>
           ) : favourites.length === 0 ? (
             <motion.div
@@ -166,7 +166,9 @@ const Favourites: React.FC = () => {
                       <motion.button
                         whileTap={{ scale: 0.8 }}
                         onClick={() => toggleFavourite(product)}
-                        className="absolute top-3 right-3 p-2.5 bg-white/90 backdrop-blur-md rounded-full shadow-lg hover:bg-white transition-colors z-10"
+                        className="absolute top-3 right-3 p-2.5 bg-white/90 backdrop-blur-md rounded-full shadow-lg hover:bg-white transition-colors z-10 focus:outline-none focus:ring-2 focus:ring-pink-500"
+                        title="Remove from favorites"
+                        aria-label="Remove from favorites"
                       >
                         <Heart className="w-5 h-5 text-pink-500 fill-pink-500" />
                       </motion.button>
@@ -184,7 +186,7 @@ const Favourites: React.FC = () => {
 
                       <button
                         onClick={() => handleTryNow(product)}
-                        className="w-full py-3 bg-white border border-gray-200 text-gray-800 rounded-xl font-medium hover:bg-gray-900 hover:text-white hover:border-gray-900 transition-all flex items-center justify-center gap-2 group/btn"
+                        className="w-full py-3 bg-white border border-gray-200 text-gray-800 rounded-xl font-medium hover:bg-gray-900 hover:text-white hover:border-gray-900 transition-all flex items-center justify-center gap-2 group/btn focus:outline-none focus:ring-2 focus:ring-purple-500"
                       >
                         <Sparkles size={18} className="text-purple-500 group-hover/btn:text-white transition-colors" />
                         Try On Now

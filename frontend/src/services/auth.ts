@@ -3,7 +3,7 @@ export class AuthService {
   private static readonly BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5001';
 
   static async login(email: string, password: string) {
-    const response = await fetch(`${this.BASE_URL}/api/auth/login`, {
+    const response = await fetch(`${this.BASE_URL}/api/v1/auth/login`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -20,7 +20,7 @@ export class AuthService {
   }
 
   static async googleLogin(token: string) {
-    const response = await fetch(`${this.BASE_URL}/api/auth/google`, {
+    const response = await fetch(`${this.BASE_URL}/api/v1/auth/google`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -42,7 +42,7 @@ export class AuthService {
   }
 
   static async signup(email: string, password: string, name: string) {
-    const response = await fetch(`${this.BASE_URL}/api/auth/signup`, {
+    const response = await fetch(`${this.BASE_URL}/api/v1/auth/signup`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -59,7 +59,7 @@ export class AuthService {
   }
 
   static async forgotPassword(email: string) {
-    const response = await fetch(`${this.BASE_URL}/api/auth/forgot-password`, {
+    const response = await fetch(`${this.BASE_URL}/api/v1/auth/forgot-password`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -77,7 +77,7 @@ export class AuthService {
   }
 
   static async resetPassword(token: string, password: string) {
-    const response = await fetch(`${this.BASE_URL}/api/auth/reset-password/${token}`, {
+    const response = await fetch(`${this.BASE_URL}/api/v1/auth/reset-password/${token}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -94,7 +94,7 @@ export class AuthService {
 
   static async getProfile() {
     const token = localStorage.getItem('auth_token');
-    const response = await fetch(`${this.BASE_URL}/api/users/profile`, {
+    const response = await fetch(`${this.BASE_URL}/api/v1/users/profile`, {
       headers: {
         'Authorization': `Bearer ${token}`,
       },
@@ -104,6 +104,44 @@ export class AuthService {
       throw new Error('Failed to fetch profile');
     }
 
+    return response.json();
+  }
+
+  static async generate2FA() {
+    const token = localStorage.getItem('auth_token');
+    const response = await fetch(`${this.BASE_URL}/api/v1/auth/2fa/generate`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
+    });
+    if (!response.ok) throw new Error('Failed to generate 2FA');
+    return response.json();
+  }
+
+  static async verify2FA(token: string) {
+    const authToken = localStorage.getItem('auth_token');
+    const response = await fetch(`${this.BASE_URL}/api/v1/auth/2fa/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authToken}`
+      },
+      body: JSON.stringify({ token })
+    });
+    if (!response.ok) throw new Error('Failed to verify 2FA');
+    return response.json();
+  }
+
+  static async validate2FA(userId: string, token: string) {
+    const response = await fetch(`${this.BASE_URL}/api/v1/auth/2fa/validate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ userId, token })
+    });
+    if (!response.ok) throw new Error('Invalid 2FA code');
     return response.json();
   }
 }

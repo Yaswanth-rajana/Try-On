@@ -22,6 +22,13 @@ const userSchema = mongoose.Schema(
             unique: true,
             sparse: true, // Allows null/undefined values to not conflict
         },
+        twoFactorSecret: {
+            type: String, // Stores the secret key for 2FA
+        },
+        twoFactorEnabled: {
+            type: Boolean,
+            default: false, // Default to disabled
+        },
         avatar: String,
         resetPasswordToken: String,
         resetPasswordExpire: Date,

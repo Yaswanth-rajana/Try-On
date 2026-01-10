@@ -58,11 +58,11 @@ const clothingRoutes = require('./routes/clothing');
 const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
 
-app.use('/api', apiRoutes);
-app.use('/api/clothing', clothingRoutes);
-app.use('/api/auth', authRoutes);
-app.use('/api/users', userRoutes);
-app.use('/api', require('./routes/imageRoutes')); // Register fetch-image route
+app.use('/api/v1', apiRoutes);
+app.use('/api/v1/clothing', clothingRoutes);
+app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/users', userRoutes);
+app.use('/api/v1', require('./routes/imageRoutes')); // Register fetch-image route
 
 // Health Check
 app.get('/health', (req, res) => {

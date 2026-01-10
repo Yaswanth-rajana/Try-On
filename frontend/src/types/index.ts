@@ -10,6 +10,14 @@ export interface ClothingItem {
   originalImageUrl?: string;
   publicId?: string;
   imageHash?: string;
+  metadata?: ClothingMetadata;
+}
+
+export interface ClothingMetadata {
+  widthMultiplier?: number;
+  verticalOffset?: number;
+  rotationOffset?: number;
+  shoulderPadding?: number;
 }
 
 export interface ClothingPosition {

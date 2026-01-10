@@ -1,7 +1,8 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
+import { usePoseDetection } from '../../hooks/usePoseDetection';
+import { useSegmentation } from '../../hooks/useSegmentation';
 import Webcam from 'react-webcam';
-import * as bodyPix from '@tensorflow-models/body-pix';
-import '@tensorflow/tfjs';
+
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -33,8 +34,9 @@ const VirtualTryOn: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [model, setModel] = useState<bodyPix.BodyPix | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  // State
+  const [isLoading, setIsLoading] = useState(false);
+
   const [inputMethod, setInputMethod] = useState<'camera' | 'upload' | null>(null);
   const [userImage, setUserImage] = useState<string | null>(null);
   const [processedImage, setProcessedImage] = useState<string | null>(null);
@@ -45,8 +47,12 @@ const VirtualTryOn: React.FC = () => {
   const [loadingClothing, setLoadingClothing] = useState(true);
 
   const [clothingPosition, setClothingPosition] = useState<ClothingPosition>({ x: 0, y: 0, scale: 1, rotation: 0 });
+
   const [mirrored, setMirrored] = useState(true);
   const [showOriginal, setShowOriginal] = useState(false);
+  const [blendMode, setBlendMode] = useState<'normal' | 'multiply'>('normal');
+  const [isLive, setIsLive] = useState(false);
+  const requestRef = useRef<number | null>(null);
 
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [showFavoriteNotification, setShowFavoriteNotification] = useState(false);
@@ -55,26 +61,7 @@ const VirtualTryOn: React.FC = () => {
   const [importedDresses, setImportedDresses] = useState<ClothingItem[]>([]);
 
 
-  // Load BodyPix Model
-  useEffect(() => {
-    const loadModel = async () => {
-      try {
-        const net = await bodyPix.load({
-          architecture: 'MobileNetV1',
-          outputStride: 16,
-          multiplier: 0.75,
-          quantBytes: 2
-        });
-        setModel(net);
-        setIsLoading(false);
-      } catch (err) {
-        console.error("Failed to load BodyPix model", err);
-        toast.error("Failed to load AI model");
-        setIsLoading(false);
-      }
-    };
-    loadModel();
-  }, []);
+
 
   // Fetch Clothing Items
   useEffect(() => {
@@ -152,9 +139,9 @@ const VirtualTryOn: React.FC = () => {
     }
   };
 
-  // Image Processing Logic
+  // Image Processing Logic (Static Image)
   const processImage = useCallback(async () => {
-    if (!model || !userImage || !canvasRef.current) return;
+    if (!userImage || !canvasRef.current) return;
 
     const img = new Image();
     img.src = userImage;
@@ -180,42 +167,148 @@ const VirtualTryOn: React.FC = () => {
         const clothingImg = new Image();
         clothingImg.crossOrigin = 'anonymous';
 
-        await new Promise<void>((resolve, reject) => {
+        await new Promise<void>((resolve) => {
           clothingImg.onload = () => resolve();
           clothingImg.onerror = () => {
             // Fallback logic
             if (selectedClothing.originalImageUrl && clothingImg.src !== selectedClothing.originalImageUrl) {
-              console.warn("Canvas: Failed to load transparent image, trying original...");
               clothingImg.src = selectedClothing.originalImageUrl;
-              // We don't resolve/reject here, we let the new load trigger onload/onerror
             } else {
-              console.error("Canvas: Failed to load clothing image.");
-              resolve(); // Resolve anyway to avoid hanging, just won't draw
+              resolve();
             }
           };
-          // Start loading
           clothingImg.src = selectedClothing.image;
         });
 
-        // Calculate aspect ratio to fit on torso (simplified)
-        let targetWidth = img.width * 0.5 * clothingPosition.scale;
-        let targetHeight = (clothingImg.height / clothingImg.width) * targetWidth;
+        // --- Basic Alignment Logic (No AI) ---
+        let renderWidth = img.width * 0.5; // Default width
 
-        let targetX = (img.width - targetWidth) / 2 + (clothingPosition.x / 100 * img.width);
-        let targetY = (img.height * 0.3) + (clothingPosition.y / 100 * img.height); // Roughly chest area
+        // Apply Manual Adjustments
+        renderWidth *= clothingPosition.scale;
+        const aspectRatio = clothingImg.height / clothingImg.width;
+        const renderHeight = renderWidth * aspectRatio;
 
-        ctx.drawImage(clothingImg, targetX, targetY, targetWidth, targetHeight);
+        let renderX = (img.width - renderWidth) / 2;
+        let renderY = img.height * 0.2; // Default vertical position
+
+        // Apply manual offsets (convert percentage to pixels relative to canvas)
+        renderX += (clothingPosition.x / 100) * img.width;
+        renderY += (clothingPosition.y / 100) * img.height;
+        const renderRotation = (clothingPosition.rotation * Math.PI / 180);
+
+        // Draw Clothing
+        ctx.save();
+
+        // Transform for rotation/position
+        // To rotate around center of clothing:
+        const centerX = renderX + renderWidth / 2;
+        const centerY = renderY + renderHeight / 2;
+
+        ctx.translate(centerX, centerY);
+        ctx.rotate(renderRotation);
+        ctx.translate(-centerX, -centerY);
+
+
+        if (blendMode === 'multiply') {
+          ctx.globalCompositeOperation = 'multiply';
+        }
+
+        ctx.drawImage(clothingImg, renderX, renderY, renderWidth, renderHeight);
+
+        if (blendMode === 'multiply') {
+          ctx.globalCompositeOperation = 'source-over';
+        }
+
+        ctx.restore();
       }
 
       setProcessedImage(canvasRef.current!.toDataURL('image/png'));
     };
-  }, [model, userImage, selectedClothing, clothingPosition, mirrored]);
+  }, [userImage, selectedClothing, clothingPosition, mirrored, blendMode]);
+
+  // Real-time Loop (Webcam)
+  const runLiveLoop = useCallback(async () => {
+    if (!isLive || !webcamRef.current?.video || !canvasRef.current) return;
+
+    const video = webcamRef.current.video;
+
+    // Ensure video is ready
+    if (video.readyState !== 4) {
+      requestRef.current = requestAnimationFrame(runLiveLoop);
+      return;
+    }
+
+    // Set canvas dimensions to match video
+    canvasRef.current.width = video.videoWidth;
+    canvasRef.current.height = video.videoHeight;
+    const ctx = canvasRef.current.getContext('2d');
+
+    if (ctx) {
+      // 1. Draw Video
+      ctx.save();
+      if (mirrored) {
+        ctx.translate(video.videoWidth, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
+      ctx.restore();
+
+      // 2. Draw Clothing
+      if (selectedClothing) {
+        const clothingImg = new Image();
+        clothingImg.crossOrigin = 'anonymous';
+        clothingImg.src = selectedClothing.image;
+
+        if (clothingImg.complete) {
+          // --- Basic Alignment Logic (No AI) ---
+          let renderWidth = video.videoWidth * 0.5;
+          renderWidth *= clothingPosition.scale;
+
+          const aspectRatio = clothingImg.height / clothingImg.width;
+          const renderHeight = renderWidth * aspectRatio;
+
+          let renderX = (video.videoWidth - renderWidth) / 2;
+          let renderY = video.videoHeight * 0.2;
+
+          renderX += (clothingPosition.x / 100) * video.videoWidth;
+          renderY += (clothingPosition.y / 100) * video.videoHeight;
+          const renderRotation = (clothingPosition.rotation * Math.PI / 180);
+
+          ctx.save();
+          const centerX = renderX + renderWidth / 2;
+          const centerY = renderY + renderHeight / 2;
+          ctx.translate(centerX, centerY);
+          ctx.rotate(renderRotation);
+          ctx.translate(-centerX, -centerY);
+
+          if (blendMode === 'multiply') ctx.globalCompositeOperation = 'multiply';
+          ctx.drawImage(clothingImg, renderX, renderY, renderWidth, renderHeight);
+          if (blendMode === 'multiply') ctx.globalCompositeOperation = 'source-over';
+          ctx.restore();
+        }
+      }
+    }
+
+    requestRef.current = requestAnimationFrame(runLiveLoop);
+  }, [isLive, mirrored, selectedClothing, clothingPosition, blendMode]);
 
   useEffect(() => {
-    if (userImage) {
+    if (isLive) {
+      requestRef.current = requestAnimationFrame(runLiveLoop);
+    } else {
+      if (requestRef.current) cancelAnimationFrame(requestRef.current);
+    }
+    return () => {
+      if (requestRef.current) cancelAnimationFrame(requestRef.current);
+    };
+  }, [isLive, runLiveLoop]);
+
+
+  useEffect(() => {
+    if (userImage && !isLive) {
       processImage();
     }
-  }, [userImage, selectedClothing, clothingPosition, processImage]);
+  }, [userImage, selectedClothing, clothingPosition, processImage, isLive]);
 
 
   // Actions
@@ -401,6 +494,24 @@ const VirtualTryOn: React.FC = () => {
             isLoading={isLoading}
             mirrored={mirrored}
             showOriginal={showOriginal}
+            blendMode={blendMode}
+            setBlendMode={setBlendMode}
+            onSaveSnapshot={saveSnapshot}
+            onReset={handleReset}
+
+            // Live Mode Props
+            isLive={isLive}
+            onToggleLive={() => {
+              const nextState = !isLive;
+              setIsLive(nextState);
+              if (nextState) {
+                setInputMethod('camera');
+                setUserImage(null);
+                setProcessedImage(null);
+              } else {
+                setInputMethod(null);
+              }
+            }}
 
             webcamRef={webcamRef}
             canvasRef={canvasRef}
@@ -412,8 +523,6 @@ const VirtualTryOn: React.FC = () => {
             onSetMirrored={setMirrored}
             onSetShowOriginal={setShowOriginal}
             onSaveToHistory={saveToHistory}
-            onSaveSnapshot={saveSnapshot}
-            onReset={handleReset}
 
             selectedClothing={selectedClothing}
             clothingPosition={clothingPosition}

@@ -2,7 +2,7 @@ import axios from 'axios';
 import { API_BASE_URL } from './api';
 
 const api = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: `${API_BASE_URL}/v1`,
 });
 
 // Add auth token to requests

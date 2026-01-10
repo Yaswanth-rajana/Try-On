@@ -15,7 +15,7 @@ export const fetchProxyImage = async (imageUrl: string): Promise<ProxyImageRespo
     }
 
     try {
-        const response = await fetch(`${API_BASE_URL}/fetch-image`, {
+        const response = await fetch(`${API_BASE_URL}/v1/fetch-image`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

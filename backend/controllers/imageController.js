@@ -214,8 +214,8 @@ const fetchImage = async (req, res, next) => {
             finalImageUrl = `data:${contentType};base64,${imageBuffer.toString('base64')}`;
         }
 
-        // Calculate MD5 hash for duplicate detection
-        const imageHash = crypto.createHash('md5').update(imageBuffer).digest('hex');
+        // Calculate SHA-256 hash for duplicate detection
+        const imageHash = crypto.createHash('sha256').update(imageBuffer).digest('hex');
 
         // 8. Return Response
         return res.status(200).json({
