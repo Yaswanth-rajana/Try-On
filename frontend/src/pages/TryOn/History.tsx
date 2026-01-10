@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Clock, Download, Search } from 'lucide-react';
-import axios from 'axios';
 import { toast } from 'sonner';
+import { userService } from '../../services/userService';
 
 interface HistoryItem {
     _id: string;
@@ -21,11 +21,8 @@ const History = () => {
 
     const fetchHistory = async () => {
         try {
-            const token = localStorage.getItem('token');
-            const response = await axios.get('http://localhost:5000/api/users/history', {
-                headers: { Authorization: `Bearer ${token}` }
-            });
-            setHistoryItems(response.data);
+            const data = await userService.getHistory();
+            setHistoryItems(data as any);
         } catch (error) {
             console.error('Failed to fetch history:', error);
             toast.error('Failed to load history');

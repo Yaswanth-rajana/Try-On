@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Heart, ShoppingBag, ArrowRight, Sparkles } from 'lucide-react';
-import axios from 'axios';
 import { getClothingItems } from '../../services/clothingService';
+import { userService } from '../../services/userService';
 import { ClothingItem } from '../../types';
 import { toast } from 'sonner';
 
@@ -18,17 +18,7 @@ const Favourites: React.FC = () => {
 
   const fetchFavourites = async () => {
     try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        setLoading(false);
-        return;
-      }
-
-      // Fetch favorite IDs
-      const favRes = await axios.get('http://localhost:5000/api/users/favorites', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const favIds: string[] = favRes.data;
+      const favIds: string[] = await userService.getFavorites();
 
       // Fetch all items to match with IDs
       const allItems = await getClothingItems();
@@ -44,7 +34,7 @@ const Favourites: React.FC = () => {
   };
 
   const toggleFavourite = async (item: ClothingItem) => {
-    const token = localStorage.getItem('token');
+    const token = localStorage.getItem('auth_token');
     if (!token) {
       toast.error("Please login");
       return;
@@ -52,17 +42,20 @@ const Favourites: React.FC = () => {
 
     try {
       // Optimistic update
-      setFavourites(prev => prev.filter(fav => fav.id !== item.id));
+      const updatedFavorites = await userService.toggleFavorite(item.id.toString());
 
-      await axios.delete(`http://localhost:5000/api/users/favorites/${item.id}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      // Update state based on actual backend response to be safe
+      // Fetching all items again might be heavy, so we can just filter for now if we trust the toggle
+      // But since toggle returns the list of IDs, we can filter our local favourites
+      const newFavIds = updatedFavorites;
+      setFavourites(prev => prev.filter(fav => newFavIds.includes(fav.id.toString())));
+
       toast.success("Removed from Favorites");
     } catch (error) {
-      console.error("Error removing favorite", error);
-      toast.error("Failed to remove favorite");
-      // Revert on error
-      setFavourites(prev => [...prev, item]);
+      console.error("Error toggling favorite", error);
+      toast.error("Failed to update favorite");
+      // Revert is automatic if we rely on backend response, but for optimistic we might need to fetch again
+      // For now, let's keep it simple and just rely on the toggle response
     }
   };
 

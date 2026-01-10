@@ -17,14 +17,13 @@ router.get('/profile', protect, (req, res) => {
 
 const {
     getFavorites,
-    addFavorite,
-    removeFavorite,
+    toggleFavorite,
     getHistory,
     addToHistory
 } = require('../controllers/userController');
 
-router.route('/favorites').get(protect, getFavorites).post(protect, addFavorite);
-router.route('/favorites/:id').delete(protect, removeFavorite);
+router.route('/favorites').get(protect, getFavorites).post(protect, toggleFavorite);
+// router.route('/favorites/:id').delete(protect, removeFavorite); // Deprecated
 router.route('/history').get(protect, getHistory).post(protect, addToHistory);
 
 module.exports = router;

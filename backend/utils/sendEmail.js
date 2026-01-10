@@ -1,33 +1,38 @@
-const nodemailer = require('nodemailer');
+const axios = require('axios');
 
 const sendEmail = async (options) => {
-    // Check if SMTP settings are present
-    if (!process.env.SMTP_HOST || !process.env.SMTP_EMAIL || !process.env.SMTP_PASSWORD) {
-        console.warn('SMTP environment variables are missing. Email sending skipped.');
-        console.log(`[EMAIL SIMULATION] To: ${options.email}`);
-        console.log(`[EMAIL SIMULATION] Subject: ${options.subject}`);
-        console.log(`[EMAIL SIMULATION] Message: ${options.message}`);
-        return;
+    const serviceId = process.env.EMAILJS_SERVICE_ID;
+    const templateId = process.env.EMAILJS_TEMPLATE_ID;
+    const publicKey = process.env.EMAILJS_PUBLIC_KEY;
+    const privateKey = process.env.EMAILJS_PRIVATE_KEY;
+
+    if (!serviceId || !templateId || !publicKey || !privateKey) {
+        // Fallback or explicit error for debugging
+        console.error('❌ EmailJS credentials missing in .env');
+        throw new Error('EmailJS credentials (SERVICE_ID, TEMPLATE_ID, PUBLIC_KEY, PRIVATE_KEY) are missing on the server. Please check your .env file.');
     }
 
-    const transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
-        port: process.env.SMTP_PORT || 587,
-        auth: {
-            user: process.env.SMTP_EMAIL,
-            pass: process.env.SMTP_PASSWORD,
-        },
-    });
-
-    const message = {
-        from: `${process.env.FROM_NAME || 'TryOn App'} <${process.env.FROM_EMAIL || process.env.SMTP_EMAIL}>`,
-        to: options.email,
-        subject: options.subject,
-        text: options.message,
+    const emailData = {
+        service_id: serviceId,
+        template_id: templateId,
+        user_id: publicKey,
+        accessToken: privateKey,
+        template_params: {
+            to_email: options.email,
+            to_name: options.name || 'User',
+            subject: options.subject,
+            message: options.message,
+            link: options.resetUrl
+        }
     };
 
-    const info = await transporter.sendMail(message);
-    console.log('Message sent: %s', info.messageId);
+    try {
+        await axios.post('https://api.emailjs.com/api/v1.0/email/send', emailData);
+        console.log(`✅ Email sent via EmailJS to ${options.email}`);
+    } catch (error) {
+        console.error('❌ EmailJS Send Error:', error.response?.data || error.message);
+        throw new Error('Failed to send email via EmailJS: ' + (typeof error.response?.data === 'string' ? error.response.data : JSON.stringify(error.response?.data) || error.message));
+    }
 };
 
 module.exports = sendEmail;

@@ -67,20 +67,22 @@ export class AuthService {
       body: JSON.stringify({ email }),
     });
 
+    const data = await response.json();
+
     if (!response.ok) {
-      throw new Error('Failed to send reset email');
+      throw new Error(data.message || 'Failed to send reset email');
     }
 
-    return response.json();
+    return data;
   }
 
   static async resetPassword(token: string, password: string) {
-    const response = await fetch(`${this.BASE_URL}/api/auth/reset-password`, {
+    const response = await fetch(`${this.BASE_URL}/api/auth/reset-password/${token}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ token, password }),
+      body: JSON.stringify({ password }),
     });
 
     if (!response.ok) {
@@ -92,7 +94,7 @@ export class AuthService {
 
   static async getProfile() {
     const token = localStorage.getItem('auth_token');
-    const response = await fetch(`${this.BASE_URL}/api/user/profile`, {
+    const response = await fetch(`${this.BASE_URL}/api/users/profile`, {
       headers: {
         'Authorization': `Bearer ${token}`,
       },

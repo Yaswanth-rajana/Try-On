@@ -174,8 +174,10 @@ exports.forgotPassword = async (req, res) => {
         try {
             await sendEmail({
                 email: user.email,
+                name: user.name,
                 subject: 'Password Reset Token',
                 message,
+                resetUrl,
             });
 
             res.status(200).json({ success: true, data: 'Email sent' });
@@ -186,7 +188,7 @@ exports.forgotPassword = async (req, res) => {
 
             await user.save({ validateBeforeSave: false });
 
-            return res.status(500).json({ message: 'Email could not be sent' });
+            return res.status(500).json({ message: 'Email could not be sent: ' + err.message });
         }
     } catch (error) {
         res.status(500).json({ message: error.message });

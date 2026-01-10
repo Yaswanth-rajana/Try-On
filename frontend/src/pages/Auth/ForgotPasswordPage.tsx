@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import { Mail, ArrowLeft, AlertCircle, CheckCircle } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
+import { AuthService } from '../../services/auth';
+
 const ForgotPasswordPage = () => {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
@@ -13,7 +15,7 @@ const ForgotPasswordPage = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    
+
     if (!email) {
       setError('Email is required');
       return;
@@ -23,20 +25,22 @@ const ForgotPasswordPage = () => {
     }
 
     setIsLoading(true);
-    
-    // Simulate API call
-    setTimeout(() => {
-      setIsLoading(false);
+
+    try {
+      await AuthService.forgotPassword(email);
       setSuccess(true);
-      console.log('Reset link sent to:', email);
-    }, 1500);
+    } catch (err: any) {
+      setError(err.message || 'Failed to send reset email');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
       {/* Vibrant Gradient Background */}
       <div className="absolute inset-0 bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500"></div>
-      
+
       {/* Light Overlay */}
       <div className="absolute inset-0 bg-black/20"></div>
 
@@ -76,7 +80,7 @@ const ForgotPasswordPage = () => {
               transition={{ duration: 0.5, delay: 0.3 }}
               className="text-neutral-600"
             >
-              {success 
+              {success
                 ? "We've sent a reset link to your email."
                 : "Enter your email and we'll send you a link to reset it."}
             </motion.p>
@@ -124,9 +128,8 @@ const ForgotPasswordPage = () => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className={`w-full pl-10 pr-4 py-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200 ${
-                      error ? 'border-red-300 bg-red-50' : 'border-neutral-300 hover:border-neutral-400'
-                    }`}
+                    className={`w-full pl-10 pr-4 py-3 border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200 ${error ? 'border-red-300 bg-red-50' : 'border-neutral-300 hover:border-neutral-400'
+                      }`}
                   />
                 </div>
                 {error && (
@@ -164,8 +167,8 @@ const ForgotPasswordPage = () => {
                 className="text-center text-sm text-neutral-600"
               >
                 Didn't receive the email?{' '}
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   onClick={handleSubmit}
                   className="text-primary-600 hover:text-primary-700 font-medium"
                 >

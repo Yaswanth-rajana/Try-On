@@ -8,7 +8,7 @@ const rateLimit = require('express-rate-limit');
 const { errorHandler } = require('./middleware/errorMiddleware');
 const connectDB = require('./config/db');
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 // Verify essential environment variables
 const requiredEnv = ['JWT_SECRET', 'MONGO_URI', 'PORT', 'GOOGLE_CLIENT_ID'];

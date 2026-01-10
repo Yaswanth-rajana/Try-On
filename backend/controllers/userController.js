@@ -12,43 +12,46 @@ const getFavorites = async (req, res) => {
     }
 };
 
-// @desc    Add to favorites
+// @desc    Toggle favorite (add/remove)
 // @route   POST /api/users/favorites
 // @access  Private
-const addFavorite = async (req, res) => {
+const toggleFavorite = async (req, res) => {
     const { clothingId } = req.body;
 
     try {
-        const user = await User.findById(req.user._id);
-
-        if (user.favorites.includes(clothingId)) {
-            return res.status(400).json({ message: 'Item already in favorites' });
+        if (!clothingId) {
+            return res.status(400).json({ message: 'Clothing ID is required' });
         }
 
-        user.favorites.push(clothingId);
-        await user.save();
+        if (!req.user || !req.user._id) {
+            console.error('[UserController] No user found in request');
+            return res.status(401).json({ message: 'User not authenticated' });
+        }
 
-        res.status(200).json(user.favorites);
-    } catch (error) {
-        res.status(500).json({ message: 'Server Error' });
-    }
-};
-
-// @desc    Remove from favorites
-// @route   DELETE /api/users/favorites/:id
-// @access  Private
-const removeFavorite = async (req, res) => {
-    const clothingId = req.params.id;
-
-    try {
         const user = await User.findById(req.user._id);
 
-        user.favorites = user.favorites.filter(id => id !== clothingId);
-        await user.save();
+        if (!user) {
+            return res.status(404).json({ message: 'User not found' });
+        }
 
-        res.status(200).json(user.favorites);
+        const idToToggle = String(clothingId);
+
+        // Ensure favorites is initialized
+        let updateQuery;
+        if (user.favorites.includes(idToToggle)) {
+            // Remove
+            updateQuery = { $pull: { favorites: idToToggle } };
+        } else {
+            // Add
+            updateQuery = { $addToSet: { favorites: idToToggle } };
+        }
+
+        const updatedUser = await User.findByIdAndUpdate(req.user._id, updateQuery, { new: true });
+
+        res.status(200).json(updatedUser.favorites);
     } catch (error) {
-        res.status(500).json({ message: 'Server Error' });
+        console.error("Error toggling favorite:", error);
+        res.status(500).json({ message: 'Server Error', error: error.message, stack: error.stack });
     }
 };
 
@@ -90,8 +93,7 @@ const addToHistory = async (req, res) => {
 
 module.exports = {
     getFavorites,
-    addFavorite,
-    removeFavorite,
+    toggleFavorite,
     getHistory,
     addToHistory
 };

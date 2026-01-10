@@ -45,6 +45,14 @@ import {
 const LandingPage = () => {
   const navigate = useNavigate();
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
+  const [user, setUser] = React.useState<any>(null);
+
+  React.useEffect(() => {
+    const storedUser = localStorage.getItem('user');
+    if (storedUser) {
+      setUser(JSON.parse(storedUser));
+    }
+  }, []);
 
   const scrollToSection = (sectionId: string) => {
     const element = document.getElementById(sectionId);
@@ -55,15 +63,27 @@ const LandingPage = () => {
   };
 
   const handleTryNow = () => {
-    navigate('/login');
+    if (user) {
+      navigate('/virtual-try-on');
+    } else {
+      navigate('/login');
+    }
   };
 
   const handleSignIn = () => {
-    navigate('/login');
+    if (user) {
+      navigate('/virtual-try-on');
+    } else {
+      navigate('/login');
+    }
   };
 
   const handleGetStarted = () => {
-    navigate('/signup');
+    if (user) {
+      navigate('/virtual-try-on');
+    } else {
+      navigate('/signup');
+    }
   };
 
   const handleStartFreeTrial = () => {
@@ -101,13 +121,13 @@ const LandingPage = () => {
                 Testimonials
               </button>
               <button onClick={handleSignIn} className="text-neutral-700 hover:text-blue-600 transition-colors font-medium">
-                Sign In
+                {user ? 'Go to App' : 'Sign In'}
               </button>
               <Button
                 onClick={handleGetStarted}
                 className="bg-blue-600 hover:bg-blue-700 text-white px-6 transition-all duration-300 hover:rounded-full"
               >
-                Get Started
+                {user ? 'Try On Now' : 'Get Started'}
               </Button>
             </div>
 
@@ -152,13 +172,13 @@ const LandingPage = () => {
                   Testimonials
                 </button>
                 <button onClick={handleSignIn} className="text-neutral-700 hover:text-blue-600 transition-colors py-2 font-medium">
-                  Sign In
+                  {user ? 'Go to App' : 'Sign In'}
                 </button>
                 <Button
                   onClick={handleGetStarted}
                   className="bg-blue-600 hover:bg-blue-700 text-white w-full transition-all duration-300 hover:rounded-full"
                 >
-                  Get Started
+                  {user ? 'Try On Now' : 'Get Started'}
                 </Button>
               </div>
             </motion.div>
@@ -199,7 +219,7 @@ const LandingPage = () => {
                   onClick={handleGetStarted}
                   className="bg-neutral-900 hover:bg-neutral-800 text-white px-8 py-4 text-lg rounded-full shadow-lg shadow-blue-500/20 transition-transform hover:scale-105"
                 >
-                  Start Free Trial
+                  {user ? 'Try On Now' : 'Start Free Trial'}
                 </Button>
                 <Button
                   onClick={() => scrollToSection('demo')}

@@ -5,10 +5,10 @@ import '@tensorflow/tfjs';
 import { Camera, Upload, RotateCcw, Download, X, Layers, User, Sparkles, Sliders, Share2, Heart, Clock, ImageIcon, Link as LinkIcon, FlipHorizontal, Eye } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation } from 'react-router-dom';
-import axios from 'axios';
 import { toast } from 'sonner';
 
 import { getClothingItems } from '../../services/clothingService';
+import { userService } from '../../services/userService';
 import { ClothingItem } from '../../types';
 
 // Types
@@ -95,13 +95,9 @@ const VirtualTryOn: React.FC = () => {
   // Fetch User Favorites
   useEffect(() => {
     const fetchFavorites = async () => {
-      const token = localStorage.getItem('token');
-      if (!token) return;
       try {
-        const res = await axios.get('http://localhost:5000/api/users/favorites', {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        setFavoriteIds(res.data);
+        const favIds = await userService.getFavorites();
+        setFavoriteIds(favIds);
       } catch (error) {
         console.error("Error fetching favorites", error);
       }
@@ -219,7 +215,7 @@ const VirtualTryOn: React.FC = () => {
   };
 
   const saveToHistory = async () => {
-    const token = localStorage.getItem('token');
+    const token = localStorage.getItem('auth_token');
     if (!token) {
       toast.error("Please login to save history");
       return;
@@ -227,12 +223,7 @@ const VirtualTryOn: React.FC = () => {
     if (!processedImage || !selectedClothing) return;
 
     try {
-      await axios.post('http://localhost:5000/api/users/history', {
-        image: processedImage,
-        clothingId: selectedClothing.id
-      }, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      await userService.addToHistory(processedImage, selectedClothing.id.toString());
       toast.success("Saved to Try-On History");
     } catch (error) {
       console.error("Error saving history", error);
@@ -241,34 +232,39 @@ const VirtualTryOn: React.FC = () => {
   };
 
   const toggleFavorite = async (item: ClothingItem) => {
-    const token = localStorage.getItem('token');
-    const isFav = favoriteIds.includes(item.id.toString());
-
-    if (!token) {
-      toast.error("Please login to manage favorites");
+    if (!item || !item.id) {
+      console.error("Invalid item or ID:", item);
       return;
     }
 
     try {
-      if (isFav) {
-        await axios.delete(`http://localhost:5000/api/users/favorites/${item.id}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        setFavoriteIds(prev => prev.filter(id => id !== item.id.toString()));
-        toast.success("Removed from favorites");
+      const idString = item.id.toString();
+      // Optimistic update (optional, but good for UI responsiveness)
+      // For now, we'll wait for server response to be sure
+
+      console.log(`[VirtualTryOn] Toggling favorite for: ${idString}`);
+      const updatedFavorites = await userService.toggleFavorite(idString);
+
+      if (Array.isArray(updatedFavorites)) {
+        setFavoriteIds(updatedFavorites);
+
+        const isNowFav = updatedFavorites.includes(idString);
+        if (isNowFav) {
+          setShowFavoriteNotification(true);
+          setTimeout(() => setShowFavoriteNotification(false), 3000);
+        } else {
+          toast.success("Removed from favorites");
+        }
       } else {
-        await axios.post('http://localhost:5000/api/users/favorites', {
-          clothingId: item.id.toString()
-        }, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        setFavoriteIds(prev => [...prev, item.id.toString()]);
-        setShowFavoriteNotification(true);
-        setTimeout(() => setShowFavoriteNotification(false), 3000);
+        console.error("Unexpected response format from toggleFavorite:", updatedFavorites);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error toggling favorite", error);
-      toast.error("Failed to update favorite");
+      if (error.message === "No authentication token found") {
+        toast.error("Please login to save favorites");
+      } else {
+        toast.error("Failed to update favorite");
+      }
     }
   };
 
@@ -545,9 +541,24 @@ const VirtualTryOn: React.FC = () => {
                         <p className="text-white text-sm font-medium truncate">{item.name}</p>
                       </div>
 
+                      {/* Heart Icon for Favourites */}
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleFavorite(item);
+                        }}
+                        className={`absolute top-2 right-2 p-1.5 rounded-full backdrop-blur-md shadow-sm transition-all z-10 ${favoriteIds.includes(item.id.toString())
+                          ? 'bg-white/90 text-pink-500 opacity-100'
+                          : 'bg-white/60 text-gray-500 opacity-0 group-hover:opacity-100 hover:bg-white hover:text-pink-500'
+                          }`}
+                        title={favoriteIds.includes(item.id.toString()) ? "Remove from favorites" : "Add to favorites"}
+                      >
+                        <Heart size={16} fill={favoriteIds.includes(item.id.toString()) ? "currentColor" : "none"} />
+                      </button>
+
                       {/* Selected Indicator */}
                       {selectedClothing?.id === item.id && (
-                        <div className="absolute top-2 right-2 bg-blue-500 w-3 h-3 rounded-full shadow-lg ring-2 ring-white" />
+                        <div className="absolute top-2 left-2 bg-blue-500 w-3 h-3 rounded-full shadow-lg ring-2 ring-white" />
                       )}
                     </div>
                   ))}

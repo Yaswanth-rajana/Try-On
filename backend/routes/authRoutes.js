@@ -6,7 +6,7 @@ const { signup, login, googleAuth, forgotPassword, resetPassword } = require('..
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 10, // Limit each IP to 10 requests per windowMs
-    message: 'Too many login attempts, please try again after 15 minutes'
+    message: { message: 'Too many attempts, please try again after 15 minutes' }
 });
 
 const { check } = require('express-validator');
@@ -14,6 +14,7 @@ const { check } = require('express-validator');
 // Signup Validation
 router.post(
     '/signup',
+    authLimiter,
     [
         check('name', 'Name is required').not().isEmpty(),
         check('email', 'Please include a valid email').isEmail(),
@@ -25,17 +26,17 @@ router.post(
 // Login Validation
 router.post(
     '/login',
+    authLimiter,
     [
         check('email', 'Please include a valid email').isEmail(),
         check('password', 'Password is required').exists(),
     ],
-    authLimiter,
     login
 );
 
-router.post('/google', googleAuth);
+router.post('/google', authLimiter, googleAuth);
 
-router.post('/forgot-password', forgotPassword);
-router.post('/reset-password/:resetToken', resetPassword);
+router.post('/forgot-password', authLimiter, forgotPassword);
+router.post('/reset-password/:resetToken', authLimiter, resetPassword);
 
 module.exports = router;
