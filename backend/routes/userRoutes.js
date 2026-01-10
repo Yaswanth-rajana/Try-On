@@ -19,11 +19,16 @@ const {
     getFavorites,
     toggleFavorite,
     getHistory,
-    addToHistory
+    addToHistory,
+    getWardrobe,
+    addToWardrobe,
+    removeFromWardrobe
 } = require('../controllers/userController');
 
 router.route('/favorites').get(protect, getFavorites).post(protect, toggleFavorite);
 // router.route('/favorites/:id').delete(protect, removeFavorite); // Deprecated
 router.route('/history').get(protect, getHistory).post(protect, addToHistory);
+router.route('/wardrobe').get(protect, getWardrobe).post(protect, addToWardrobe);
+router.route('/wardrobe/:itemId').delete(protect, removeFromWardrobe);
 
 module.exports = router;

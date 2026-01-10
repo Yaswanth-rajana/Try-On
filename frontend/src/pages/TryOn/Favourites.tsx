@@ -20,9 +20,26 @@ const Favourites: React.FC = () => {
     try {
       const favIds: string[] = await userService.getFavorites();
 
-      // Fetch all items to match with IDs
-      const allItems = await getClothingItems();
-      const favItems = allItems.filter(item => favIds.includes(item.id.toString()));
+      // Parallel fetch: clothing items AND wardrobe items
+      const [allItems, wardrobeItems] = await Promise.all([
+        getClothingItems(),
+        userService.getWardrobe()
+      ]);
+
+      // Format wardrobe items to match ClothingItem interface
+      const formattedWardrobe: ClothingItem[] = wardrobeItems.map((item: any) => ({
+        id: item._id, // Ensure this matches what is stored in favorites array
+        name: item.name || 'Imported Item',
+        category: item.category || 'imported',
+        image: item.image,
+        price: '0'
+      }));
+
+      // Merge both sources
+      const unifiedClothingList = [...allItems, ...formattedWardrobe];
+
+      // Filter favorites
+      const favItems = unifiedClothingList.filter(item => favIds.includes(item.id.toString()));
 
       setFavourites(favItems);
     } catch (error) {
@@ -162,8 +179,8 @@ const Favourites: React.FC = () => {
 
                     {/* Info & Action */}
                     <div className="p-5">
-                      <h3 className="text-lg font-bold text-gray-800 mb-1 truncate">{product.name}</h3>
-                      <p className="text-sm text-gray-500 mb-4">{product.category}</p>
+                      <h3 className="text-lg font-bold text-gray-800 mb-4 truncate">{product.name}</h3>
+
 
                       <button
                         onClick={() => handleTryNow(product)}

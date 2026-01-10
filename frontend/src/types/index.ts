@@ -6,6 +6,10 @@ export interface ClothingItem {
   image: string;
   price?: string;
   description?: string;
+  transparentImageUrl?: string;
+  originalImageUrl?: string;
+  publicId?: string;
+  imageHash?: string;
 }
 
 export interface ClothingPosition {

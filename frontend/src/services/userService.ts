@@ -59,5 +59,23 @@ export const userService = {
     const response = await api.post('/users/history', { image, clothingId });
     return response.data;
   },
+
+  // Get User Wardrobe (Imported Items)
+  getWardrobe: async () => {
+    const response = await api.get('/users/wardrobe');
+    return response.data;
+  },
+
+  // Add to Wardrobe
+  addToWardrobe: async (image: string, originalUrl?: string, name?: string, category?: string, publicId?: string, imageHash?: string) => {
+    const response = await api.post('/users/wardrobe', { image, originalUrl, name, category, publicId, imageHash });
+    return response.data;
+  },
+
+  // Remove from Wardrobe
+  removeFromWardrobe: async (itemId: string) => {
+    const response = await api.delete(`/users/wardrobe/${itemId}`);
+    return response.data;
+  }
 };
 

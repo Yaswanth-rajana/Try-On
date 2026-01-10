@@ -33,6 +33,23 @@ const userSchema = mongoose.Schema(
                 type: Date,
                 default: Date.now
             }
+        }],
+        wardrobe: [{
+            image: String, // Helper field: "The main display image URL" (Usually transparent)
+            transparentImageUrl: String,
+            originalImageUrl: String,
+            publicId: String, // Cloudinary Public ID for robust handling
+            imageHash: String, // MD5 Hash of the original image for duplicate detection
+            removalMethod: { type: String, default: 'cloudinary_ai' },
+            processedAt: Date,
+            imageType: { type: String, default: 'dress' },
+            originalUrl: String, // The external source URL (e.g. from shop/brand site)
+            name: { type: String, default: 'Imported Item' },
+            category: { type: String, default: 'imported' },
+            timestamp: {
+                type: Date,
+                default: Date.now
+            }
         }]
     },
     {

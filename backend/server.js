@@ -24,6 +24,14 @@ connectDB();
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// CORS - Must be first
+app.use(cors({
+    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization']
+}));
+
 // Security Middleware
 app.use(helmet()); // Set security headers
 app.use(hpp()); // Prevent HTTP Parameter Pollution
@@ -42,7 +50,6 @@ const limiter = rateLimit({
 app.use(limiter);
 
 // Middleware
-app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:3000' })); // Restrict CORS
 app.use(express.json());
 
 // Routes
@@ -55,6 +62,7 @@ app.use('/api', apiRoutes);
 app.use('/api/clothing', clothingRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api', require('./routes/imageRoutes')); // Register fetch-image route
 
 // Health Check
 app.get('/health', (req, res) => {
