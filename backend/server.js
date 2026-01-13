@@ -7,6 +7,8 @@ const hpp = require('hpp');
 const rateLimit = require('express-rate-limit');
 const { errorHandler } = require('./middleware/errorMiddleware');
 const connectDB = require('./config/db');
+const cookieParser = require('cookie-parser');
+const csrfProtection = require('./middleware/csrfMiddleware');
 
 dotenv.config({ quiet: true });
 
@@ -29,11 +31,14 @@ app.use(cors({
     origin: process.env.FRONTEND_URL || 'http://localhost:3000',
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization']
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-XSRF-TOKEN']
 }));
 
 // Security Middleware
-app.use(helmet()); // Set security headers
+// Security Middleware
+app.use(helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" } // Allow images to be loaded by other origins
+}));
 app.use(hpp()); // Prevent HTTP Parameter Pollution
 
 // Logger Middleware
@@ -43,30 +48,44 @@ app.use((req, res, next) => {
 });
 
 // Rate Limiting
+// Rate Limiting (Relaxed for Dev/Testing)
 const limiter = rateLimit({
-    windowMs: 10 * 60 * 1000, // 10 minutes
-    max: 100 // limit each IP to 100 requests per windowMs
+    windowMs: 1 * 60 * 1000, // 1 minute
+    max: 500 // limit each IP to 500 requests per windowMs
 });
 app.use(limiter);
 
+const path = require('path');
+
 // Middleware
 app.use(express.json());
+app.use(cookieParser());
+app.use(csrfProtection);
+
+// Serve Static Files (Uploads)
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Routes
 const apiRoutes = require('./routes');
 const clothingRoutes = require('./routes/clothing');
 const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
+const vtonRoutes = require('./routes/vtonRoutes');
+const { startCleanupSchedule } = require('./services/cleanupService');
 
-app.use('/api/v1', apiRoutes);
+app.use('/api/v1', apiRoutes); // General V1 routes
 app.use('/api/v1/clothing', clothingRoutes);
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/users', userRoutes);
+app.use('/api/v1/vton', vtonRoutes);
 app.use('/api/v1', require('./routes/imageRoutes')); // Register fetch-image route
+
+// Start Maintenance Services
+startCleanupSchedule();
 
 // Health Check
 app.get('/health', (req, res) => {
-    res.status(200).json({ status: 'ok', message: 'Backend is running' });
+    res.status(200).json({ status: 'ok', server: 'try-on-backend', uptime: process.uptime() });
 });
 
 // Error Handling Middleware

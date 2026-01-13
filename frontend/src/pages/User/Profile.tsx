@@ -134,8 +134,44 @@ const Profile = () => {
                         )}
                     </div>
                 </div>
-            </motion.div>
-        </div>
+
+
+                {/* Danger Zone */}
+                <div className="border-t border-gray-100 pt-8 mt-8">
+                    <h2 className="text-lg font-semibold mb-4 text-red-600 flex items-center gap-2">
+                        <Shield className="w-5 h-5" /> Danger Zone
+                    </h2>
+                    <div className="bg-red-50 rounded-xl p-6 border border-red-100">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <h3 className="font-medium text-red-900">Delete Account</h3>
+                                <p className="text-sm text-red-700">Permanently remove your account and all data. This action cannot be undone.</p>
+                            </div>
+                            <button
+                                onClick={async () => {
+                                    if (window.confirm("Are you sure you want to permanently delete your account? This cannot be undone.")) {
+                                        try {
+                                            setLoading(true);
+                                            await AuthService.deleteAccount();
+                                            // Force logout/redirect
+                                            window.location.href = '/login';
+                                        } catch (e: any) {
+                                            setMessage({ type: 'error', text: e.message || "Failed to delete account" });
+                                        } finally {
+                                            setLoading(false);
+                                        }
+                                    }
+                                }}
+                                disabled={loading}
+                                className="px-4 py-2 bg-white border border-red-200 text-red-600 rounded-lg hover:bg-red-100 transition-colors text-sm font-medium"
+                            >
+                                {loading ? 'Deleting...' : 'Delete Account'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </motion.div >
+        </div >
     );
 };
 

@@ -23,17 +23,27 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
 
+    // Restore session from HTTP-only cookie on mount
     useEffect(() => {
-        const storedUser = localStorage.getItem('user');
-        if (storedUser) {
-            setUser(JSON.parse(storedUser));
-        }
-        setLoading(false);
+        const checkAuth = async () => {
+            try {
+                // Initialize CSRF Token
+                await AuthService.fetchCsrfToken();
+                // Call refresh endpoint to get initial Access Token
+                const data = await AuthService.refreshSession();
+                setUser(data.user);
+            } catch (error) {
+                // Not authenticated or session expired
+                setUser(null);
+            } finally {
+                setLoading(false);
+            }
+        };
+        checkAuth();
     }, []);
 
     const login = (userData: any) => {
         setUser(userData);
-        localStorage.setItem('user', JSON.stringify(userData));
     };
 
     const logout = () => {
@@ -45,7 +55,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (user) {
             const updatedUser = { ...user, ...data };
             setUser(updatedUser);
-            localStorage.setItem('user', JSON.stringify(updatedUser));
         }
     };
 

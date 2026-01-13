@@ -5,12 +5,46 @@ const sendEmail = require('../utils/sendEmail');
 const speakeasy = require('speakeasy');
 const QRCode = require('qrcode');
 
-// Generate JWT
-const generateToken = (id) => {
+// Generate Access Token (Short-lived)
+const generateAccessToken = (id) => {
     return jwt.sign({ id }, process.env.JWT_SECRET, {
-        expiresIn: '30d',
+        expiresIn: '15m',
     });
 };
+
+// Generate Refresh Token (Long-lived)
+const generateRefreshToken = (id) => {
+    return jwt.sign({ id }, process.env.JWT_SECRET, {
+        expiresIn: '7d',
+    });
+};
+
+// Helper to send token response
+const sendTokenResponse = (user, statusCode, res) => {
+    const accessToken = generateAccessToken(user._id);
+    const refreshToken = generateRefreshToken(user._id);
+
+    const options = {
+        expires: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax'
+    };
+
+    res.status(statusCode)
+        .cookie('refreshToken', refreshToken, options)
+        .json({
+            success: true,
+            _id: user._id,
+            name: user.name,
+            email: user.email,
+            avatar: user.avatar,
+            role: user.role,
+            accessToken // Client needs this for Bearer header
+        });
+};
+
+
 
 // @desc    Register new user
 // @route   POST /api/auth/signup
@@ -45,12 +79,7 @@ exports.signup = async (req, res) => {
         });
 
         if (user) {
-            res.status(201).json({
-                _id: user.id,
-                name: user.name,
-                email: user.email,
-                token: generateToken(user.id),
-            });
+            sendTokenResponse(user, 201, res);
         } else {
             res.status(400).json({ message: 'Invalid user data' });
         }
@@ -100,13 +129,7 @@ exports.googleAuth = async (req, res) => {
             });
         }
 
-        res.status(200).json({
-            _id: user.id,
-            name: user.name,
-            email: user.email,
-            avatar: user.avatar,
-            token: generateToken(user.id),
-        });
+        sendTokenResponse(user, 200, res);
 
     } catch (error) {
         console.error('Google Auth Error:', error.response?.data || error.message);
@@ -143,13 +166,7 @@ exports.login = async (req, res) => {
                 });
             }
 
-            res.json({
-                _id: user.id,
-                name: user.name,
-                email: user.email,
-                avatar: user.avatar,
-                token: generateToken(user.id),
-            });
+            sendTokenResponse(user, 200, res);
         } else {
             res.status(401).json({ message: 'Invalid credentials' });
         }
@@ -224,13 +241,7 @@ exports.validate2FA = async (req, res) => {
         });
 
         if (verified) {
-            res.json({
-                _id: user.id,
-                name: user.name,
-                email: user.email,
-                avatar: user.avatar,
-                token: generateToken(user.id),
-            });
+            sendTokenResponse(user, 200, res);
         } else {
             res.status(400).json({ message: 'Invalid 2FA Token' });
         }
@@ -316,12 +327,82 @@ exports.resetPassword = async (req, res) => {
 
         await user.save();
 
-        res.status(201).json({
-            success: true,
-            message: 'Password updated success',
-            token: generateToken(user._id),
-        });
+        sendTokenResponse(user, 200, res);
     } catch (error) {
         res.status(500).json({ message: error.message });
+    }
+};
+
+// @desc    Logout user / clear cookie
+// @route   GET /api/auth/logout
+// @access  Private
+exports.logout = async (req, res) => {
+    res.cookie('refreshToken', 'none', {
+        expires: new Date(Date.now() + 10 * 1000),
+        httpOnly: true,
+    });
+
+    res.status(200).json({ success: true, data: {} });
+};
+
+// @desc    Delete User Account
+// @route   DELETE /api/auth/delete-account
+// @access  Private
+exports.deleteAccount = async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id);
+        if (!user) {
+            return res.status(404).json({ message: 'User not found' });
+        }
+
+        // Optional: Remove usage data, images, etc. from other services (Cloudinary)
+        // For now, simpler implementation:
+        await user.deleteOne();
+
+        // Clear cookies
+        res.cookie('refreshToken', 'none', {
+            expires: new Date(Date.now() + 10 * 1000),
+            httpOnly: true,
+        });
+
+        res.status(200).json({ success: true, message: 'Account deleted successfully' });
+    } catch (error) {
+        res.status(500).json({ message: 'Server Error: ' + error.message });
+    }
+};
+
+// @desc    Refresh Access Token
+// @route   GET /api/auth/refresh
+// @access  Public (Cookie)
+exports.refreshToken = async (req, res) => {
+    try {
+        const refreshToken = req.cookies.refreshToken;
+
+        if (!refreshToken) {
+            return res.status(401).json({ message: 'Not authorized, no refresh token' });
+        }
+
+        const decoded = jwt.verify(refreshToken, process.env.JWT_SECRET);
+        const user = await User.findById(decoded.id);
+
+        if (!user) {
+            return res.status(401).json({ message: 'Not authorized, user not found' });
+        }
+
+        const accessToken = generateAccessToken(user._id);
+
+        res.json({
+            success: true,
+            accessToken,
+            user: {
+                _id: user._id,
+                name: user.name,
+                email: user.email,
+                avatar: user.avatar
+            }
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(401).json({ message: 'Not authorized, token failed' });
     }
 };

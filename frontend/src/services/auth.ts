@@ -1,147 +1,85 @@
+import axiosInstance from '../utils/axiosConfig';
+import { setAccessToken } from '../utils/axiosConfig';
+
 // Service for authentication
 export class AuthService {
-  private static readonly BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5001';
 
   static async login(email: string, password: string) {
-    const response = await fetch(`${this.BASE_URL}/api/v1/auth/login`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ email, password }),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.message || 'Login failed');
+    const response = await axiosInstance.post('/auth/login', { email, password });
+    if (response.data.accessToken) {
+      setAccessToken(response.data.accessToken);
     }
-
-    return response.json();
+    return response.data;
   }
 
   static async googleLogin(token: string) {
-    const response = await fetch(`${this.BASE_URL}/api/v1/auth/google`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ token }),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.message || 'Google login failed');
+    const response = await axiosInstance.post('/auth/google', { token });
+    if (response.data.accessToken) {
+      setAccessToken(response.data.accessToken);
     }
-
-    return response.json();
+    return response.data;
   }
 
-  static logout() {
-    localStorage.removeItem('auth_token');
+  static async logout() {
+    try {
+      await axiosInstance.post('/auth/logout');
+    } catch (err) {
+      console.error('Logout failed:', err);
+    }
+    setAccessToken(null);
     localStorage.removeItem('user');
   }
 
   static async signup(email: string, password: string, name: string) {
-    const response = await fetch(`${this.BASE_URL}/api/v1/auth/signup`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ email, password, name }),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.message || 'Signup failed');
-    }
-
-    return response.json();
+    const response = await axiosInstance.post('/auth/signup', { email, password, name });
+    return response.data;
   }
 
   static async forgotPassword(email: string) {
-    const response = await fetch(`${this.BASE_URL}/api/v1/auth/forgot-password`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ email }),
-    });
+    const response = await axiosInstance.post('/auth/forgot-password', { email });
+    return response.data;
+  }
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || 'Failed to send reset email');
+  static async refreshSession() {
+    // Explicit call to start session
+    const response = await axiosInstance.get('/auth/refresh');
+    if (response.data.accessToken) {
+      setAccessToken(response.data.accessToken);
     }
-
-    return data;
+    return response.data;
   }
 
   static async resetPassword(token: string, password: string) {
-    const response = await fetch(`${this.BASE_URL}/api/v1/auth/reset-password/${token}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ password }),
-    });
-
-    if (!response.ok) {
-      throw new Error('Password reset failed');
-    }
-
-    return response.json();
+    const response = await axiosInstance.post(`/auth/reset-password/${token}`, { password });
+    return response.data;
   }
 
   static async getProfile() {
-    const token = localStorage.getItem('auth_token');
-    const response = await fetch(`${this.BASE_URL}/api/v1/users/profile`, {
-      headers: {
-        'Authorization': `Bearer ${token}`,
-      },
-    });
+    const response = await axiosInstance.get('/users/profile');
+    return response.data;
+  }
 
-    if (!response.ok) {
-      throw new Error('Failed to fetch profile');
-    }
-
-    return response.json();
+  static async fetchCsrfToken() {
+    return axiosInstance.get('/csrf-token');
   }
 
   static async generate2FA() {
-    const token = localStorage.getItem('auth_token');
-    const response = await fetch(`${this.BASE_URL}/api/v1/auth/2fa/generate`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${token}`
-      }
-    });
-    if (!response.ok) throw new Error('Failed to generate 2FA');
-    return response.json();
+    const response = await axiosInstance.post('/auth/2fa/generate');
+    return response.data;
   }
 
   static async verify2FA(token: string) {
-    const authToken = localStorage.getItem('auth_token');
-    const response = await fetch(`${this.BASE_URL}/api/v1/auth/2fa/verify`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${authToken}`
-      },
-      body: JSON.stringify({ token })
-    });
-    if (!response.ok) throw new Error('Failed to verify 2FA');
-    return response.json();
+    const response = await axiosInstance.post('/auth/2fa/verify', { token });
+    return response.data;
   }
 
   static async validate2FA(userId: string, token: string) {
-    const response = await fetch(`${this.BASE_URL}/api/v1/auth/2fa/validate`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ userId, token })
-    });
-    if (!response.ok) throw new Error('Invalid 2FA code');
-    return response.json();
+    const response = await axiosInstance.post('/auth/2fa/validate', { userId, token });
+    return response.data;
+  }
+
+  static async deleteAccount() {
+    const response = await axiosInstance.delete('/auth/delete-account');
+    return response.data;
   }
 }

@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const cloudinary = require('cloudinary').v2;
-const logger = require('../utils/logger'); // Ensure logger is available if used, though strict usage wasn't in original plan but good for validation
+const logger = require('../utils/logger');
+const { validationResult } = require('express-validator'); // Ensure logger is available if used, though strict usage wasn't in original plan but good for validation
 
 // @desc    Get user favorites
 // @route   GET /api/users/favorites
@@ -18,6 +19,11 @@ const getFavorites = async (req, res) => {
 // @route   POST /api/users/favorites
 // @access  Private
 const toggleFavorite = async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+        return res.status(400).json({ message: errors.array()[0].msg });
+    }
+
     const { clothingId } = req.body;
 
     try {
@@ -73,6 +79,11 @@ const getHistory = async (req, res) => {
 // @route   POST /api/users/history
 // @access  Private
 const addToHistory = async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+        return res.status(400).json({ message: errors.array()[0].msg });
+    }
+
     const { image, clothingId } = req.body;
 
     try {
@@ -110,6 +121,11 @@ const getWardrobe = async (req, res) => {
 // @route   POST /api/users/wardrobe
 // @access  Private
 const addToWardrobe = async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+        return res.status(400).json({ message: errors.array()[0].msg });
+    }
+
     const { image, originalUrl, name, category, publicId, imageHash } = req.body;
 
     // Basic validation
@@ -123,6 +139,11 @@ const addToWardrobe = async (req, res) => {
         // Safety check: Ensure wardrobe array exists
         if (!user.wardrobe) {
             user.wardrobe = [];
+        }
+
+        // Limit wardrobe size to prevent bloat
+        if (user.wardrobe.length >= 50) {
+            return res.status(400).json({ message: 'Wardrobe is full (max 50 items). Please remove some items to add more.' });
         }
 
         // Duplicate Detection

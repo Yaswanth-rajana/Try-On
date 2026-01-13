@@ -11,6 +11,7 @@ import { getClothingItems } from '../../services/clothingService';
 import { userService } from '../../services/userService';
 import { fetchProxyImage } from '../../services/imageService';
 import { ClothingItem } from '../../types';
+import { generateVton, checkVtonStatus, VtonStatusResponse } from '../../services/vtonService';
 
 // Components
 import TryOnCanvas from '../../components/try-on/TryOnCanvas';
@@ -60,8 +61,9 @@ const VirtualTryOn: React.FC = () => {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importedDresses, setImportedDresses] = useState<ClothingItem[]>([]);
 
-
-
+  // --- ASYNC VTON STATE ---
+  const [vtonJobId, setVtonJobId] = useState<string | null>(null);
+  const [vtonStatus, setVtonStatus] = useState<string>('IDLE');
 
   // Fetch Clothing Items
   useEffect(() => {
@@ -139,8 +141,113 @@ const VirtualTryOn: React.FC = () => {
     }
   };
 
-  // Image Processing Logic (Static Image)
+  // --- ASYNC VTON LOGIC ---
+  const dataURLtoBlob = (dataurl: string) => {
+    const arr = dataurl.split(',');
+    const mime = arr[0].match(/:(.*?);/)?.[1];
+    const bstr = atob(arr[1]);
+    let n = bstr.length;
+    const u8arr = new Uint8Array(n);
+    while (n--) {
+      u8arr[n] = bstr.charCodeAt(n);
+    }
+    return new Blob([u8arr], { type: mime });
+  };
+
+  const urlToBlob = async (url: string) => {
+    const response = await fetch(url);
+    const blob = await response.blob();
+    return blob;
+  };
+
+  const handleGenerateAI = async () => {
+    if (!userImage) {
+      toast.error("Please upload a photo of yourself first.");
+      return;
+    }
+    if (!selectedClothing) {
+      toast.error("Please select a garment.");
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      toast.info("Starting AI Generation... This may take 30-60 seconds.");
+
+      // 1. Prepare Files
+      // User Image is Base64 (from Webcam/Upload) -> Blob
+      const userBlob = dataURLtoBlob(userImage);
+      const userFile = new File([userBlob], "person.jpg", { type: "image/jpeg" });
+
+      // Garment Image is URL -> Blob
+      // Ensure we use the best quality image available
+      const garmentUrl = selectedClothing.originalImageUrl || selectedClothing.image;
+      const garmentBlob = await urlToBlob(garmentUrl);
+      const garmentFile = new File([garmentBlob], "garment.png", { type: "image/png" });
+
+      // 2. Call API
+      const response = await generateVton(userFile, garmentFile);
+
+      if (response.success && response.jobId) {
+        setVtonJobId(response.jobId);
+        setVtonStatus('PENDING');
+        toast.success("Job Started! Processing in background...");
+      } else {
+        throw new Error(response.error || "Failed to start job");
+      }
+
+    } catch (error: any) {
+      console.error("VTON Error:", error);
+      toast.error(error.message || "Failed to start generation. Check limits.");
+      setIsLoading(false);
+    }
+  };
+
+  // Polling Effect
+  useEffect(() => {
+    let intervalId: any;
+
+    if (vtonJobId && (vtonStatus === 'PENDING' || vtonStatus === 'PROCESSING')) {
+      intervalId = setInterval(async () => {
+        try {
+          const statusRes = await checkVtonStatus(vtonJobId);
+          setVtonStatus(statusRes.status);
+
+          if (statusRes.status === 'COMPLETED' && statusRes.resultImage) {
+            // Success!
+            // Append Base URL if resultImage is relative
+            // The backend returns `/uploads/...`, we need full URL
+            const fullUrl = statusRes.resultImage.startsWith('http')
+              ? statusRes.resultImage
+              : `http://localhost:5001${statusRes.resultImage}`;
+
+            setProcessedImage(fullUrl); // Update the main display
+            toast.success(`Try-On Complete! (${(statusRes.executionTimeMs || 0) / 1000}s)`);
+            setVtonJobId(null); // Stop polling
+            setIsLoading(false);
+          } else if (statusRes.status === 'FAILED') {
+            // Failure
+            toast.error(`Job Failed: ${statusRes.error}`);
+            setVtonJobId(null);
+            setIsLoading(false);
+          }
+        } catch (err) {
+          console.error("Polling Error:", err);
+        }
+      }, 2000); // Poll every 2s
+    }
+
+    return () => {
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [vtonJobId, vtonStatus]);
+
+
+  // Image Processing Logic (Static Image) - LEGACY CANVAS LOGIC (Kept for instant preview if needed, but overridden by AI)
   const processImage = useCallback(async () => {
+    // If we have a VTON result, don't overwrite it with the canvas logic!
+    if (vtonStatus === 'COMPLETED' || vtonStatus === 'PROCESSING') return;
+
     if (!userImage || !canvasRef.current) return;
 
     const img = new Image();
@@ -170,7 +277,6 @@ const VirtualTryOn: React.FC = () => {
         await new Promise<void>((resolve) => {
           clothingImg.onload = () => resolve();
           clothingImg.onerror = () => {
-            // Fallback logic
             if (selectedClothing.originalImageUrl && clothingImg.src !== selectedClothing.originalImageUrl) {
               clothingImg.src = selectedClothing.originalImageUrl;
             } else {
@@ -198,16 +304,12 @@ const VirtualTryOn: React.FC = () => {
 
         // Draw Clothing
         ctx.save();
-
-        // Transform for rotation/position
-        // To rotate around center of clothing:
         const centerX = renderX + renderWidth / 2;
         const centerY = renderY + renderHeight / 2;
 
         ctx.translate(centerX, centerY);
         ctx.rotate(renderRotation);
         ctx.translate(-centerX, -centerY);
-
 
         if (blendMode === 'multiply') {
           ctx.globalCompositeOperation = 'multiply';
@@ -224,7 +326,7 @@ const VirtualTryOn: React.FC = () => {
 
       setProcessedImage(canvasRef.current!.toDataURL('image/png'));
     };
-  }, [userImage, selectedClothing, clothingPosition, mirrored, blendMode]);
+  }, [userImage, selectedClothing, clothingPosition, mirrored, blendMode, vtonStatus]); // Added vtonStatus dependency
 
   // Real-time Loop (Webcam)
   const runLiveLoop = useCallback(async () => {
@@ -463,6 +565,10 @@ const VirtualTryOn: React.FC = () => {
     setInputMethod(null);
     setProcessedImage(null);
     setSelectedClothing(null);
+    // VTON Reset
+    setVtonJobId(null);
+    setVtonStatus('IDLE');
+    setIsLoading(false);
   };
 
 
@@ -482,6 +588,9 @@ const VirtualTryOn: React.FC = () => {
           <h1 className="text-3xl lg:text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-slate-800 to-slate-600">
             Virtual Fitting Room
           </h1>
+          {vtonStatus === 'PROCESSING' && (
+            <p className="text-purple-600 font-medium animate-pulse mt-2">✨ AI is dreaming up your outfit... Please wait.</p>
+          )}
         </header>
 
         <div className="flex flex-col lg:flex-row gap-6 w-full h-full max-h-[900px]">
@@ -531,6 +640,7 @@ const VirtualTryOn: React.FC = () => {
             toggleFavorite={toggleFavorite}
             favoriteIds={favoriteIds}
             onToggleImageMode={handleToggleImageMode}
+            onGenerateAI={handleGenerateAI}
           />
 
           {/* RIGHT: Wardrobe Area */}

@@ -64,11 +64,10 @@ const WardrobePanel: React.FC<WardrobePanelProps> = ({
                 </div>
                 <button
                     onClick={onOpenImport}
-                    className="p-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl transition-colors focus:ring-2 focus:ring-blue-500 outline-none"
-                    aria-label="Import New Item"
-                    title="Import New Item"
+                    className="flex items-center gap-2 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-xl transition-all shadow-md shadow-blue-200"
                 >
-                    <LinkIcon size={20} />
+                    <LinkIcon size={16} />
+                    Import
                 </button>
             </div>
 

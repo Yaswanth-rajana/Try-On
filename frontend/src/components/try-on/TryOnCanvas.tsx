@@ -46,6 +46,7 @@ interface TryOnCanvasProps {
 
     isLive: boolean;
     onToggleLive: () => void;
+    onGenerateAI: () => void;
 }
 
 const TryOnCanvas: React.FC<TryOnCanvasProps> = ({
@@ -78,7 +79,8 @@ const TryOnCanvas: React.FC<TryOnCanvasProps> = ({
 
     setBlendMode,
     isLive,
-    onToggleLive
+    onToggleLive,
+    onGenerateAI
 }) => {
     return (
         <motion.div
@@ -114,6 +116,15 @@ const TryOnCanvas: React.FC<TryOnCanvasProps> = ({
                 <div className="flex gap-2 pointer-events-auto">
                     {inputMethod && (
                         <>
+                            <button
+                                onClick={onGenerateAI}
+                                disabled={!processedImage || isLoading}
+                                className="p-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-full transition-all shadow-lg hover:shadow-xl hover:scale-105 disabled:opacity-50 disabled:scale-100 animate-pulse-slow"
+                                title="Generate High Quality (AI)"
+                            >
+                                <Sparkles size={20} />
+                            </button>
+
                             <button onClick={onSaveToHistory} disabled={!processedImage} className="p-3 bg-white/80 text-gray-700 rounded-full backdrop-blur-md hover:bg-white transition-all shadow-lg border border-white/40 disabled:opacity-50" title="Save to History">
                                 <Clock size={20} />
                             </button>
@@ -176,7 +187,7 @@ const TryOnCanvas: React.FC<TryOnCanvasProps> = ({
                 ) : (
                     <div className="relative w-full h-full flex items-center justify-center bg-black">
                         {/* Hidden Camera used for capture */}
-                        {inputMethod === 'camera' && !userImage && (
+                        {inputMethod === 'camera' && !userImage && !isLive && (
                             <Webcam
                                 ref={webcamRef}
                                 audio={false}
@@ -212,6 +223,10 @@ const TryOnCanvas: React.FC<TryOnCanvasProps> = ({
                                     src={showOriginal ? userImage! : (processedImage || userImage!)}
                                     alt="Try On"
                                     className={`max-w-full max-h-full object-contain transition-all duration-300 ${mirrored && !processedImage ? 'scale-x-[-1]' : ''}`}
+                                    onError={(e) => {
+                                        e.currentTarget.style.display = 'none';
+                                        console.error("Failed to load image:", e.currentTarget.src);
+                                    }}
                                 />
                                 {/* Hidden canvas for processing */}
                                 <canvas ref={canvasRef} className="hidden" />

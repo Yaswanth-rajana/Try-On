@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  try-on-backend:
+    build: ./backend
+    container_name: try-on-backend
+    ports:
+      - "5001:5001"
+    environment:
+      - PORT=5001
+      - NODE_ENV=production
+      - MONGO_URI=mongodb://mongo:27017/tryon_db
+      # Add other env vars here (KAGGLE_API_URL, etc)
+    depends_on:
+      - mongo
+    volumes:
+      - ./backend/uploads:/app/uploads # Persist uploads even if container restarts
+
+  mongo:
+    image: mongo:6
+    container_name: try-on-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
+volumes:
+  mongo-data:

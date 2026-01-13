@@ -3,9 +3,24 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Eye, EyeOff, ArrowLeft, Check, ArrowRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AuthService } from '../../services/auth';
+import { useAuth } from '../../contexts/AuthContext';
 import { useGoogleLogin, TokenResponse } from '@react-oauth/google';
 
 // --- Sub-components (Reused pattern for consistency) ---
+interface FloatingInputProps {
+  id: string;
+  name: string;
+  type?: string;
+  label: string;
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  error?: string;
+  showPasswordToggle?: boolean;
+  onTogglePassword?: () => void;
+  isPasswordVisible?: boolean;
+  delay?: number;
+  autocomplete?: string;
+}
 
 const FloatingInput = ({
   id,
@@ -18,8 +33,9 @@ const FloatingInput = ({
   showPasswordToggle = false,
   onTogglePassword,
   isPasswordVisible,
-  delay = 0
-}: any) => {
+  delay = 0,
+  autocomplete
+}: FloatingInputProps) => {
   const [isFocused, setIsFocused] = useState(false);
   const hasValue = value.length > 0;
 
@@ -36,6 +52,7 @@ const FloatingInput = ({
         name={name}
         value={value}
         onChange={onChange}
+        autoComplete={autocomplete}
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}
         className={`w-full bg-transparent border-b-2 py-3 px-1 text-gray-900 outline-none transition-all duration-300 font-medium
@@ -86,6 +103,7 @@ const FloatingInput = ({
 
 const LoginPage = () => {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [formData, setFormData] = useState({
     email: '',
     password: ''
@@ -129,8 +147,6 @@ const LoginPage = () => {
     setIsLoading(true);
     try {
       const data = await AuthService.validate2FA(userIdFor2FA, twoFactorCode);
-      localStorage.setItem('auth_token', data.token);
-      localStorage.setItem('user', JSON.stringify(data));
       setIsSuccess(true);
       setTimeout(() => navigate('/virtual-try-on'), 1500);
     } catch (error: any) {
@@ -159,9 +175,7 @@ const LoginPage = () => {
       }
 
       // Store token and user data
-      localStorage.setItem('auth_token', data.token);
-      localStorage.setItem('user', JSON.stringify(data));
-
+      login(data.user);
       setIsSuccess(true);
       setTimeout(() => navigate('/virtual-try-on'), 1500);
     } catch (error: any) {
@@ -210,9 +224,6 @@ const LoginPage = () => {
         const loginResponse = await AuthService.googleLogin(tokenResponse.access_token);
 
         // Store token and user data
-        localStorage.setItem('auth_token', loginResponse.token);
-        localStorage.setItem('user', JSON.stringify(loginResponse));
-
         setIsSuccess(true);
         setTimeout(() => navigate('/virtual-try-on'), 1500);
 
@@ -301,6 +312,7 @@ const LoginPage = () => {
                       onTogglePassword={() => setShowPassword(!showPassword)}
                       isPasswordVisible={showPassword}
                       delay={0.4}
+                      autocomplete="current-password"
                     />
                     <motion.div
                       initial={{ opacity: 0 }}

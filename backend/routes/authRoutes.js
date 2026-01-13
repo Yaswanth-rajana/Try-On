@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const rateLimit = require('express-rate-limit');
-const { signup, login, googleAuth, forgotPassword, resetPassword, generate2FA, verify2FA, validate2FA } = require('../controllers/authController');
+const { signup, login, googleAuth, forgotPassword, resetPassword, generate2FA, verify2FA, validate2FA, logout, refreshToken, deleteAccount } = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
 
 const authLimiter = rateLimit({
@@ -43,5 +43,9 @@ router.post('/reset-password/:resetToken', authLimiter, resetPassword);
 router.post('/2fa/generate', protect, generate2FA);
 router.post('/2fa/verify', protect, verify2FA);
 router.post('/2fa/validate', authLimiter, validate2FA);
+
+router.post('/logout', logout);
+router.delete('/delete-account', protect, deleteAccount);
+router.get('/refresh', refreshToken);
 
 module.exports = router;

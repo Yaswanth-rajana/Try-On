@@ -1,7 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
+
 const logger = require('../utils/logger');
+const { check } = require('express-validator');
 
 // @desc    Get user profile
 // @route   GET /api/users/profile
@@ -25,10 +27,17 @@ const {
     removeFromWardrobe
 } = require('../controllers/userController');
 
-router.route('/favorites').get(protect, getFavorites).post(protect, toggleFavorite);
+router.route('/favorites').get(protect, getFavorites).post(protect, [
+    check('clothingId', 'Clothing ID is required').not().isEmpty()
+], toggleFavorite);
 // router.route('/favorites/:id').delete(protect, removeFavorite); // Deprecated
-router.route('/history').get(protect, getHistory).post(protect, addToHistory);
-router.route('/wardrobe').get(protect, getWardrobe).post(protect, addToWardrobe);
+router.route('/history').get(protect, getHistory).post(protect, [
+    check('image', 'Image URL is required').not().isEmpty(),
+    check('clothingId', 'Clothing ID is required').not().isEmpty()
+], addToHistory);
+router.route('/wardrobe').get(protect, getWardrobe).post(protect, [
+    check('image', 'Image URL is required').not().isEmpty()
+], addToWardrobe);
 router.route('/wardrobe/:itemId').delete(protect, removeFromWardrobe);
 
 module.exports = router;

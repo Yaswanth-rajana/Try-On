@@ -69,6 +69,7 @@
     ]
   },
   "devDependencies": {
+    "@playwright/test": "^1.57.0",
     "@types/react-webcam": "^1.1.0"
   }
 }

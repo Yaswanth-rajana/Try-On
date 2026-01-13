@@ -15,8 +15,34 @@ const ImportModal: React.FC<DressImportModalProps> = ({ isOpen, onClose, onImpor
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
+    const [inputType, setInputType] = useState<'url' | 'upload'>('upload'); // Default to upload as it's more common
+    const [file, setFile] = useState<File | null>(null);
+    const [preview, setPreview] = useState<string | null>(null);
+
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (e.target.files && e.target.files[0]) {
+            const selectedFile = e.target.files[0];
+            if (selectedFile.size > 5 * 1024 * 1024) {
+                setError("File size must be less than 5MB");
+                return;
+            }
+            setFile(selectedFile);
+
+            // Create preview
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                setPreview(reader.result as string);
+                setUrl(reader.result as string); // Set URL to data URI
+            };
+            reader.readAsDataURL(selectedFile);
+        }
+    };
+
     const handleSubmit = async () => {
-        if (!url) return;
+        if (!url) {
+            setError(inputType === 'url' ? "Please enter a valid URL" : "Please select an image");
+            return;
+        }
         if (!name.trim()) {
             setError("Please enter a name for the item.");
             return;
@@ -25,9 +51,12 @@ const ImportModal: React.FC<DressImportModalProps> = ({ isOpen, onClose, onImpor
         setError(null);
         try {
             await onImport(url, name, category);
+            // Reset
             setUrl('');
             setName('');
             setCategory('tops');
+            setFile(null);
+            setPreview(null);
             onClose();
         } catch (err: any) {
             setError(err.message || "Failed to import image");
@@ -56,19 +85,60 @@ const ImportModal: React.FC<DressImportModalProps> = ({ isOpen, onClose, onImpor
                     </div>
                 )}
 
-                <div className="space-y-4 mb-6">
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Image URL</label>
-                        <input
-                            type="url"
-                            value={url}
-                            onChange={(e) => setUrl(e.target.value)}
-                            disabled={isLoading}
-                            placeholder="https://example.com/dress.jpg"
-                            className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none disabled:opacity-50"
-                        />
-                    </div>
+                {/* Tabs */}
+                <div className="flex gap-2 mb-6 p-1 bg-gray-100 rounded-xl">
+                    <button
+                        onClick={() => setInputType('upload')}
+                        className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${inputType === 'upload' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                    >
+                        Upload Photo
+                    </button>
+                    <button
+                        onClick={() => setInputType('url')}
+                        className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${inputType === 'url' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                    >
+                        Image URL
+                    </button>
+                </div>
 
+                <div className="space-y-4 mb-6">
+                    {inputType === 'upload' ? (
+                        <div className="space-y-2">
+                            <label className="block text-sm font-medium text-gray-700">Choose Image</label>
+                            <div className="relative border-2 border-dashed border-gray-300 rounded-xl p-8 hover:bg-gray-50 transition-colors text-center cursor-pointer">
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={handleFileChange}
+                                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                />
+                                {preview ? (
+                                    <div className="relative h-32 w-full flex justify-center">
+                                        <img src={preview} alt="Preview" className="h-full object-contain rounded-lg" />
+                                    </div>
+                                ) : (
+                                    <div className="text-gray-500">
+                                        <p className="text-sm font-medium">Click to upload or drag and drop</p>
+                                        <p className="text-xs mt-1">PNG, JPG up to 5MB</p>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    ) : (
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Image URL</label>
+                            <input
+                                type="url"
+                                value={url}
+                                onChange={(e) => setUrl(e.target.value)}
+                                disabled={isLoading}
+                                placeholder="https://example.com/dress.jpg"
+                                className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none disabled:opacity-50"
+                            />
+                        </div>
+                    )}
+
+                    {/* Common Fields */}
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
                         <input
@@ -80,7 +150,6 @@ const ImportModal: React.FC<DressImportModalProps> = ({ isOpen, onClose, onImpor
                             className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none disabled:opacity-50"
                         />
                     </div>
-
                     <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
                         <select
