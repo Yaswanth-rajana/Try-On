@@ -41,10 +41,18 @@ const TryOnJobSchema = new mongoose.Schema({
     createdAt: {
         type: Date,
         default: Date.now,
-        expires: 86400 // Auto-delete after 24 hours (TTL)
+        expires: process.env.JOB_TTL_SECONDS || 86400 // Configurable TTL
     }
+
 }, { timestamps: true });
 
-// Removed manual pre-save hook as timestamps: true handles it
+// Timestamps handles createdAt/updatedAt
+// Indexes for Performance
+TryOnJobSchema.index({ user: 1, createdAt: -1 }); // For User Rate Limiting & History
+TryOnJobSchema.index({ clientIp: 1, createdAt: -1 }); // For Guest Rate Limiting
+TryOnJobSchema.index({ status: 1 }); // For Polling
+TryOnJobSchema.index({ user: 1, status: 1 }); // For Concurrency Check (User)
+TryOnJobSchema.index({ clientIp: 1, status: 1 }); // For Concurrency Check (Guest)
+
 
 module.exports = mongoose.model('TryOnJob', TryOnJobSchema);

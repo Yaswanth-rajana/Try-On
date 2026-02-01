@@ -1,13 +1,10 @@
-import { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useParams, useNavigate } from 'react-router-dom';
 import { EyeIcon, EyeSlashIcon, CheckCircleIcon, ArrowLeftIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { AuthService } from '../../services/auth';
 
-interface FormErrors {
-  newPassword?: string;
-  confirmPassword?: string;
-}
+
 
 interface Toast {
   id: string;
@@ -23,7 +20,7 @@ const ResetPassword = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [errors, setErrors] = useState<FormErrors>({});
+  // const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -91,7 +88,7 @@ const ResetPassword = () => {
     }
 
     setIsSubmitting(true);
-    setErrors({});
+    // setErrors({});
 
     try {
       await AuthService.resetPassword(token, newPassword);

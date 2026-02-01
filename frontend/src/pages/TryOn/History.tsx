@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Clock, Download, Search } from 'lucide-react';
+import { Download, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { userService } from '../../services/userService';
 
@@ -34,7 +34,7 @@ const History = () => {
     const downloadImage = (base64: string, date: string) => {
         const link = document.createElement('a');
         link.href = base64;
-        link.download = `try-on-${new Date(date).toISOString().split('T')[0]}.png`;
+        link.download = `try-on - ${new Date(date).toISOString().split('T')[0]}.png`;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);

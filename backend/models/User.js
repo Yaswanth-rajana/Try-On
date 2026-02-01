@@ -64,6 +64,13 @@ const userSchema = mongoose.Schema(
     }
 );
 
+// Indexes for Performance
+// email and googleId are already indexed via unique: true
+userSchema.index({ 'wardrobe.timestamp': -1 }); // Sort wardrobe by newest
+userSchema.index({ 'history.timestamp': -1 });  // Sort history by newest
+
+
+
 // Method to verify password
 userSchema.methods.matchPassword = async function (enteredPassword) {
     return await bcrypt.compare(enteredPassword, this.password);

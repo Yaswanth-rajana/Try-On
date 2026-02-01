@@ -1,10 +1,10 @@
 const request = require('supertest');
 const express = require('express');
 const mongoose = require('mongoose');
-const User = require('../models/User');
 const authRoutes = require('../routes/authRoutes');
 const userRoutes = require('../routes/userRoutes');
-const { protect } = require('../middleware/authMiddleware');
+
+
 const app = express();
 
 require('dotenv').config();
@@ -34,8 +34,8 @@ describe('Auth & Protected Routes', () => {
             .post('/api/auth/signup')
             .send(testUser);
         expect(res.statusCode).toEqual(201);
-        expect(res.body).toHaveProperty('token');
-        token = res.body.token;
+        expect(res.body).toHaveProperty('accessToken');
+        token = res.body.accessToken;
     });
 
     it('should login the user', async () => {
@@ -46,8 +46,8 @@ describe('Auth & Protected Routes', () => {
                 password: testUser.password
             });
         expect(res.statusCode).toEqual(200);
-        expect(res.body).toHaveProperty('token');
-        token = res.body.token; // Update token just in case
+        expect(res.body).toHaveProperty('accessToken');
+        token = res.body.accessToken; // Update token just in case
     });
 
     it('should access protected route with token', async () => {

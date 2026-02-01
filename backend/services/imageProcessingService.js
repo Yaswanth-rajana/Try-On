@@ -1,5 +1,4 @@
 const sharp = require('sharp');
-const fs = require('fs');
 const path = require('path');
 
 /**
@@ -52,7 +51,7 @@ async function preprocessImage(inputPath) {
 async function checkBlur(inputPath) {
     try {
         const image = sharp(inputPath);
-        const { width, height } = await image.metadata();
+        await image.metadata();
 
         // Convert to grayscale for analysis
         const stats = await image
@@ -107,7 +106,7 @@ async function postProcessImage(base64String) {
         const inputBuffer = Buffer.from(cleanBase64, 'base64');
         const image = sharp(inputBuffer);
 
-        const metadata = await image.metadata();
+        await image.metadata();
 
         // 2. Output Validation
         // Check for "Black Image" failure (common in diffusion models)

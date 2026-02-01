@@ -12,9 +12,12 @@ services:
       - MONGO_URI=mongodb://mongo:27017/tryon_db
       # Add other env vars here (KAGGLE_API_URL, etc)
     depends_on:
-      - mongo
+      mongo:
+        condition: service_healthy
     volumes:
       - ./backend/uploads:/app/uploads # Persist uploads even if container restarts
+    # Production-ready: Restart on failure
+    restart: always
 
   mongo:
     image: mongo:6
@@ -23,6 +26,12 @@ services:
       - "27017:27017"
     volumes:
       - mongo-data:/data/db
+    healthcheck:
+      test: [ "CMD", "mongosh", "--eval", "db.adminCommand('ping')" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
 
 volumes:
   mongo-data:

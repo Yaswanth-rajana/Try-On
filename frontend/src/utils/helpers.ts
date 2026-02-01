@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 // ============================================================================
 // Utility Functions for VirtualTryOn Application
 // ============================================================================
@@ -13,7 +14,7 @@ export const debounce = <T extends (...args: any[]) => any>(
   wait: number
 ): ((...args: Parameters<T>) => void) => {
   let timeout: NodeJS.Timeout | null = null;
-  
+
   return (...args: Parameters<T>) => {
     if (timeout) clearTimeout(timeout);
     timeout = setTimeout(() => func(...args), wait);
@@ -28,12 +29,12 @@ export const debounce = <T extends (...args: any[]) => any>(
  */
 export const useDebouncedValue = <T>(value: T, delay: number): T => {
   const [debouncedValue, setDebouncedValue] = useState<T>(value);
-  
+
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedValue(value), delay);
     return () => clearTimeout(timer);
   }, [value, delay]);
-  
+
   return debouncedValue;
 };
 
@@ -120,15 +121,15 @@ export const getImageDimensions = (url: string): Promise<{ width: number; height
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    
+
     img.onload = () => {
       resolve({ width: img.width, height: img.height });
     };
-    
+
     img.onerror = () => {
       reject(new Error('Failed to load image'));
     };
-    
+
     img.src = url;
   });
 };
@@ -141,14 +142,14 @@ export const getImageDimensions = (url: string): Promise<{ width: number; height
 export const base64ToBlob = (base64: string): Blob => {
   const byteString = atob(base64.split(',')[1]);
   const mimeType = base64.split(',')[0].split(':')[1].split(';')[0];
-  
+
   const ab = new ArrayBuffer(byteString.length);
   const ia = new Uint8Array(ab);
-  
+
   for (let i = 0; i < byteString.length; i++) {
     ia[i] = byteString.charCodeAt(i);
   }
-  
+
   return new Blob([ab], { type: mimeType });
 };
 
@@ -164,7 +165,7 @@ export const downloadFile = (
   type: string = 'image/png'
 ): void => {
   let blob: Blob;
-  
+
   if (typeof data === 'string' && data.startsWith('data:')) {
     blob = base64ToBlob(data);
   } else if (data instanceof Blob) {
@@ -172,7 +173,7 @@ export const downloadFile = (
   } else {
     blob = new Blob([data], { type });
   }
-  
+
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -223,6 +224,5 @@ export const getRandomColor = (): string => {
   return '#' + Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
 };
 
-// Import useState and useEffect for useDebouncedValue
-import { useState, useEffect } from 'react';
+
 

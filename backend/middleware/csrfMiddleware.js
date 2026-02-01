@@ -1,10 +1,10 @@
 const crypto = require('crypto');
+const logger = require('../utils/logger');
 
 const csrfProtection = (req, res, next) => {
-    // 0. Exclude VTON route for Phase 1 testing (API-based, no cookie yet)
-    if (req.originalUrl.includes('/vton/generate')) {
-        return next();
-    }
+    // 0. Exclude VTON route bypass removed for security
+    // if (req.originalUrl.includes('/vton/generate')) { ... }
+
 
     // 1. Check for existing CSRF token in cookie
     let csrfToken = req.cookies['XSRF-TOKEN'];
@@ -30,9 +30,9 @@ const csrfProtection = (req, res, next) => {
 
     // Debugging logs
     if (!csrfHeader || csrfHeader !== csrfToken) {
-        console.warn(`[CSRF Error] Method: ${req.method}, URL: ${req.originalUrl}`);
-        console.warn(`[CSRF Error] Cookie Token: ${csrfToken}`);
-        console.warn(`[CSRF Error] Header Token: ${csrfHeader}`);
+        logger.warn(`[CSRF Error] Method: ${req.method}, URL: ${req.originalUrl}`);
+        logger.warn(`[CSRF Error] Cookie Token: ${csrfToken}`);
+        logger.warn(`[CSRF Error] Header Token: ${csrfHeader}`);
         return res.status(403).json({ message: 'Invalid CSRF Token' });
     }
 

@@ -1,35 +1,23 @@
-const jwt = require('jsonwebtoken');
-const User = require('../models/User');
+const { validateUserFromHeader } = require('../utils/authUtils');
 
 const protectOptional = async (req, res, next) => {
-    let token;
-
-    if (
-        req.headers.authorization &&
-        req.headers.authorization.startsWith('Bearer')
-    ) {
+    // If auth header exists, try to validate it.
+    // If valid, attach user. If invalid/expired, ignore and proceed as guest (user=null).
+    if (req.headers.authorization) {
         try {
-            // Get token from header
-            token = req.headers.authorization.split(' ')[1];
-
-            // Verify token
-            const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-            // Get user from the token
-            req.user = await User.findById(decoded.id).select('-password');
-
-            // If user not found (deleted?), continue as guest
-            if (!req.user) {
-                // req.user remains undefined
+            const user = await validateUserFromHeader(req.headers.authorization, false);
+            if (user) {
+                req.user = user;
             }
-        } catch (error) {
-            // Token invalid or expired? Continue as guest.
-            // Using console.error might be noisy for expired tokens, so maybe just debug log
-            // console.error("Optional Auth Token Error:", error.message);
+        } catch {
+            // Check if it's just an invalid token or something else?
+            // validateUserFromHeader(..., false) should only throw if something is really wrong,
+            // or return null for typical auth failures.
+            // In optional auth, we generally suppress errors unless debugging.
         }
     }
-
     next();
 };
 
 module.exports = { protectOptional };
+

@@ -103,12 +103,36 @@ node test_async_flow.js
 
 ## 📄 API Documentation
 
-### `POST /api/v1/vton/generate`
-Submit a job.
--   **Body**: `multipart/form-data` (person_image, garment_image)
--   **Auth**: Optional (Bearer Token).
--   **Returns**: `{ success: true, jobId: "..." }`
+Full interactive API documentation is available via Swagger UI:
 
-### `GET /api/v1/vton/status/:jobId`
-Check job status.
--   **Returns**: `{ status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED", resultImage: "url" }`
+- **Local URL**: `http://localhost:5001/api-docs`
+
+### Key Endpoints
+- **POST** `/api/v1/vton/generate`: Submit a job (multipart/form-data).
+- **GET** `/api/v1/vton/status/:jobId`: Check job status.
+- **POST** `/api/v1/auth/login`: User login.
+
+## 🚀 Deployment
+
+### Production Checklist
+1.  **Environment Variables**: Ensure all required vars in `.env` are set (Use strictly typed values, typically validated on startup).
+    - `NODE_ENV=production`
+    - `JWT_SECRET`: Must be a long, random string (>32 chars).
+2.  **Security**:
+    - Enable HTTPS (SSL/TLS) via Nginx or Cloud Load Balancer.
+    - Set `FRONTEND_URL` to the actual domain to enforce CORS.
+3.  **Docker**:
+    - Use the provided `Dockerfile` and `docker-compose.yml`.
+    - Recommended: Run behind a reverse proxy (Nginx/Traefik).
+
+## ❓ Troubleshooting
+
+**Q: Server fails to start with "FATAL ERROR: Env validation failed"**
+A: Check your `.env` file. We implement strict validation. Ensure `JWT_SECRET` is strong enough and all URI fields are valid.
+
+**Q: "Daily try-on limit reached"**
+A: This is expected if you exceeded the quota (10/day). For testing, you can increase `DAILY_TRY_ON_LIMIT` in `backend/config/constants.js`.
+
+**Q: AI Generation fails or hangs**
+A: Ensure the External AI service path (Kaggle/Replicate) is reachable. Check backend logs for specific "Inference Service" errors.
+

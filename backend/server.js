@@ -1,34 +1,30 @@
 const express = require('express');
 const logger = require('./utils/logger');
 const cors = require('cors');
-const dotenv = require('dotenv');
+require('dotenv').config();
 const helmet = require('helmet');
 const hpp = require('hpp');
+const compression = require('compression');
 const rateLimit = require('express-rate-limit');
 const { errorHandler } = require('./middleware/errorMiddleware');
 const connectDB = require('./config/db');
 const cookieParser = require('cookie-parser');
+
 const csrfProtection = require('./middleware/csrfMiddleware');
+const swaggerUi = require('swagger-ui-express'); // Added
+const swaggerSpecs = require('./config/swagger'); // Added
 
-dotenv.config({ quiet: true });
+const config = require('./config/index');
 
-// Verify essential environment variables
-const requiredEnv = ['JWT_SECRET', 'MONGO_URI', 'PORT', 'GOOGLE_CLIENT_ID'];
-const missingEnv = requiredEnv.filter(env => !process.env[env]);
-
-if (missingEnv.length > 0) {
-    console.error(`FATAL ERROR: Missing environment variables: ${missingEnv.join(', ')}`);
-    process.exit(1);
-}
-
+// Connect to Database
 connectDB();
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = config.port;
 
 // CORS - Must be first
 app.use(cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    origin: config.frontendUrl,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-XSRF-TOKEN']
@@ -40,19 +36,41 @@ app.use(helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" } // Allow images to be loaded by other origins
 }));
 app.use(hpp()); // Prevent HTTP Parameter Pollution
+app.use(compression());
+
+const { register, httpRequestDurationMicroseconds } = require('./utils/monitoring');
 
 // Logger Middleware
 app.use((req, res, next) => {
     logger.info(`${req.method} ${req.originalUrl}`, { ip: req.ip });
+
+    // Metrics: Start timer
+    const start = Date.now();
+    res.on('finish', () => {
+        const duration = Date.now() - start;
+        httpRequestDurationMicroseconds
+            .labels(req.method, req.path, res.statusCode)
+            .observe(duration);
+    });
+
     next();
 });
 
-// Rate Limiting
-// Rate Limiting (Relaxed for Dev/Testing)
-const limiter = rateLimit({
-    windowMs: 1 * 60 * 1000, // 1 minute
-    max: 500 // limit each IP to 500 requests per windowMs
+// Metrics Endpoint (expose for Prometheus scraping)
+app.get('/metrics', async (req, res) => {
+    res.set('Content-Type', register.contentType);
+    res.end(await register.metrics());
 });
+
+
+// Rate Limiting
+// Rate Limiting
+// Rate Limiting
+const limiter = rateLimit({
+    windowMs: config.limits.rateLimitWindowMs,
+    max: config.limits.rateLimitMax
+});
+
 app.use(limiter);
 
 const path = require('path');
@@ -61,6 +79,9 @@ const path = require('path');
 app.use(express.json());
 app.use(cookieParser());
 app.use(csrfProtection);
+
+// Documentation
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpecs));
 
 // Serve Static Files (Uploads)
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));

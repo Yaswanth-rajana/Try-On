@@ -7,11 +7,14 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
 
-import { getClothingItems } from '../../services/clothingService';
 import { userService } from '../../services/userService';
+import { getClothingItems } from '../../services/clothingService';
 import { fetchProxyImage } from '../../services/imageService';
 import { ClothingItem } from '../../types';
-import { generateVton, checkVtonStatus, VtonStatusResponse } from '../../services/vtonService';
+import { generateVton, checkVtonStatus } from '../../services/vtonService';
+import { useAuth } from '../../contexts/AuthContext';
+import { useCanvasRender } from '../../hooks/useCanvasRender';
+import { API_BASE_URL } from '../../config';
 
 // Components
 import TryOnCanvas from '../../components/try-on/TryOnCanvas';
@@ -29,6 +32,7 @@ interface ClothingPosition {
 const VirtualTryOn: React.FC = () => {
   const location = useLocation();
   const preSelected = location.state?.selectedItem as ClothingItem | undefined;
+  const { user } = useAuth();
 
   // State
   const webcamRef = useRef<Webcam>(null);
@@ -42,10 +46,10 @@ const VirtualTryOn: React.FC = () => {
   const [userImage, setUserImage] = useState<string | null>(null);
   const [processedImage, setProcessedImage] = useState<string | null>(null);
 
-  const [allClothingItems, setAllClothingItems] = useState<ClothingItem[]>([]);
+
   const [selectedClothing, setSelectedClothing] = useState<ClothingItem | null>(preSelected || null);
   const [activeCategory, setActiveCategory] = useState<string>('all');
-  const [loadingClothing, setLoadingClothing] = useState(true);
+
 
   const [clothingPosition, setClothingPosition] = useState<ClothingPosition>({ x: 0, y: 0, scale: 1, rotation: 0 });
 
@@ -53,33 +57,52 @@ const VirtualTryOn: React.FC = () => {
   const [showOriginal, setShowOriginal] = useState(false);
   const [blendMode, setBlendMode] = useState<'normal' | 'multiply'>('normal');
   const [isLive, setIsLive] = useState(false);
-  const requestRef = useRef<number | null>(null);
 
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [showFavoriteNotification, setShowFavoriteNotification] = useState(false);
 
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importedDresses, setImportedDresses] = useState<ClothingItem[]>([]);
+  const [allClothingItems, setAllClothingItems] = useState<ClothingItem[]>([]);
+  const [loadingClothing, setLoadingClothing] = useState(true);
 
   // --- ASYNC VTON STATE ---
   const [vtonJobId, setVtonJobId] = useState<string | null>(null);
   const [vtonStatus, setVtonStatus] = useState<string>('IDLE');
 
-  // Fetch Clothing Items
-  useEffect(() => {
-    const fetchItems = async () => {
-      try {
-        const items = await getClothingItems();
-        setAllClothingItems(items);
-      } catch (error) {
-        console.error("Error fetching clothing", error);
-        toast.error("Failed to load clothing items");
-      } finally {
-        setLoadingClothing(false);
+  // Pose Detection
+  const { detectPose, isModelLoading } = usePoseDetection();
+  const { segmentPersonParts } = useSegmentation();
+
+  // Canvas Render Hook (Integrated Pose Detection)
+  useCanvasRender({
+    canvasRef,
+    webcamRef,
+    userImage: vtonStatus === 'COMPLETED' ? null : userImage, // Don't run canvas logic if VTON is done
+    selectedClothing: vtonStatus === 'COMPLETED' ? null : selectedClothing, // Don't overlay clothing if VTON is done
+    clothingPosition,
+    isLive,
+    mirrored,
+    blendMode,
+    setProcessedImage: (img) => {
+      // Only update if we're not showing a VTON result
+      if (vtonStatus !== 'COMPLETED') {
+        setProcessedImage(img);
       }
-    };
-    fetchItems();
-  }, []);
+    },
+    detectPose,
+    segmentPersonParts,
+    onPoseStatus: (status) => {
+      if (status === 'not-detected') {
+        toast.warning("No person detected. Adjusting manually recommended.", {
+          id: 'no-pose-warning', // Prevent duplicate toasts
+          duration: 4000
+        });
+      }
+    }
+  });
+
+
 
   // Fetch User Favorites
   useEffect(() => {
@@ -92,6 +115,23 @@ const VirtualTryOn: React.FC = () => {
       }
     };
     fetchFavorites();
+  }, []);
+
+  // Fetch Default Clothing Items
+  useEffect(() => {
+    const fetchItems = async () => {
+      try {
+        setLoadingClothing(true);
+        const items = await getClothingItems();
+        setAllClothingItems(items);
+      } catch (error) {
+        console.error("Error loading clothing items", error);
+        toast.error("Failed to load clothing catalog.");
+      } finally {
+        setLoadingClothing(false);
+      }
+    };
+    fetchItems();
   }, []);
 
   // Fetch User Wardrobe (Imported Items)
@@ -172,6 +212,8 @@ const VirtualTryOn: React.FC = () => {
 
     try {
       setIsLoading(true);
+      console.log('DEBUG: API_BASE_URL:', API_BASE_URL);
+      console.log('DEBUG: Generatng VTON with URL:', `${API_BASE_URL}/api/v1/vton/generate`); // Simulation of axios url
       toast.info("Starting AI Generation... This may take 30-60 seconds.");
 
       // 1. Prepare Files
@@ -219,7 +261,7 @@ const VirtualTryOn: React.FC = () => {
             // The backend returns `/uploads/...`, we need full URL
             const fullUrl = statusRes.resultImage.startsWith('http')
               ? statusRes.resultImage
-              : `http://localhost:5001${statusRes.resultImage}`;
+              : `${API_BASE_URL}${statusRes.resultImage}`;
 
             setProcessedImage(fullUrl); // Update the main display
             toast.success(`Try-On Complete! (${(statusRes.executionTimeMs || 0) / 1000}s)`);
@@ -241,176 +283,6 @@ const VirtualTryOn: React.FC = () => {
       if (intervalId) clearInterval(intervalId);
     };
   }, [vtonJobId, vtonStatus]);
-
-
-  // Image Processing Logic (Static Image) - LEGACY CANVAS LOGIC (Kept for instant preview if needed, but overridden by AI)
-  const processImage = useCallback(async () => {
-    // If we have a VTON result, don't overwrite it with the canvas logic!
-    if (vtonStatus === 'COMPLETED' || vtonStatus === 'PROCESSING') return;
-
-    if (!userImage || !canvasRef.current) return;
-
-    const img = new Image();
-    img.src = userImage;
-    img.crossOrigin = 'anonymous';
-
-    img.onload = async () => {
-      canvasRef.current!.width = img.width;
-      canvasRef.current!.height = img.height;
-      const ctx = canvasRef.current!.getContext('2d');
-      if (!ctx) return;
-
-      // Draw original image
-      if (mirrored) {
-        ctx.translate(img.width, 0);
-        ctx.scale(-1, 1);
-      }
-      ctx.drawImage(img, 0, 0);
-      if (mirrored) {
-        ctx.setTransform(1, 0, 0, 1, 0, 0); // Reset transform
-      }
-
-      if (selectedClothing) {
-        const clothingImg = new Image();
-        clothingImg.crossOrigin = 'anonymous';
-
-        await new Promise<void>((resolve) => {
-          clothingImg.onload = () => resolve();
-          clothingImg.onerror = () => {
-            if (selectedClothing.originalImageUrl && clothingImg.src !== selectedClothing.originalImageUrl) {
-              clothingImg.src = selectedClothing.originalImageUrl;
-            } else {
-              resolve();
-            }
-          };
-          clothingImg.src = selectedClothing.image;
-        });
-
-        // --- Basic Alignment Logic (No AI) ---
-        let renderWidth = img.width * 0.5; // Default width
-
-        // Apply Manual Adjustments
-        renderWidth *= clothingPosition.scale;
-        const aspectRatio = clothingImg.height / clothingImg.width;
-        const renderHeight = renderWidth * aspectRatio;
-
-        let renderX = (img.width - renderWidth) / 2;
-        let renderY = img.height * 0.2; // Default vertical position
-
-        // Apply manual offsets (convert percentage to pixels relative to canvas)
-        renderX += (clothingPosition.x / 100) * img.width;
-        renderY += (clothingPosition.y / 100) * img.height;
-        const renderRotation = (clothingPosition.rotation * Math.PI / 180);
-
-        // Draw Clothing
-        ctx.save();
-        const centerX = renderX + renderWidth / 2;
-        const centerY = renderY + renderHeight / 2;
-
-        ctx.translate(centerX, centerY);
-        ctx.rotate(renderRotation);
-        ctx.translate(-centerX, -centerY);
-
-        if (blendMode === 'multiply') {
-          ctx.globalCompositeOperation = 'multiply';
-        }
-
-        ctx.drawImage(clothingImg, renderX, renderY, renderWidth, renderHeight);
-
-        if (blendMode === 'multiply') {
-          ctx.globalCompositeOperation = 'source-over';
-        }
-
-        ctx.restore();
-      }
-
-      setProcessedImage(canvasRef.current!.toDataURL('image/png'));
-    };
-  }, [userImage, selectedClothing, clothingPosition, mirrored, blendMode, vtonStatus]); // Added vtonStatus dependency
-
-  // Real-time Loop (Webcam)
-  const runLiveLoop = useCallback(async () => {
-    if (!isLive || !webcamRef.current?.video || !canvasRef.current) return;
-
-    const video = webcamRef.current.video;
-
-    // Ensure video is ready
-    if (video.readyState !== 4) {
-      requestRef.current = requestAnimationFrame(runLiveLoop);
-      return;
-    }
-
-    // Set canvas dimensions to match video
-    canvasRef.current.width = video.videoWidth;
-    canvasRef.current.height = video.videoHeight;
-    const ctx = canvasRef.current.getContext('2d');
-
-    if (ctx) {
-      // 1. Draw Video
-      ctx.save();
-      if (mirrored) {
-        ctx.translate(video.videoWidth, 0);
-        ctx.scale(-1, 1);
-      }
-      ctx.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
-      ctx.restore();
-
-      // 2. Draw Clothing
-      if (selectedClothing) {
-        const clothingImg = new Image();
-        clothingImg.crossOrigin = 'anonymous';
-        clothingImg.src = selectedClothing.image;
-
-        if (clothingImg.complete) {
-          // --- Basic Alignment Logic (No AI) ---
-          let renderWidth = video.videoWidth * 0.5;
-          renderWidth *= clothingPosition.scale;
-
-          const aspectRatio = clothingImg.height / clothingImg.width;
-          const renderHeight = renderWidth * aspectRatio;
-
-          let renderX = (video.videoWidth - renderWidth) / 2;
-          let renderY = video.videoHeight * 0.2;
-
-          renderX += (clothingPosition.x / 100) * video.videoWidth;
-          renderY += (clothingPosition.y / 100) * video.videoHeight;
-          const renderRotation = (clothingPosition.rotation * Math.PI / 180);
-
-          ctx.save();
-          const centerX = renderX + renderWidth / 2;
-          const centerY = renderY + renderHeight / 2;
-          ctx.translate(centerX, centerY);
-          ctx.rotate(renderRotation);
-          ctx.translate(-centerX, -centerY);
-
-          if (blendMode === 'multiply') ctx.globalCompositeOperation = 'multiply';
-          ctx.drawImage(clothingImg, renderX, renderY, renderWidth, renderHeight);
-          if (blendMode === 'multiply') ctx.globalCompositeOperation = 'source-over';
-          ctx.restore();
-        }
-      }
-    }
-
-    requestRef.current = requestAnimationFrame(runLiveLoop);
-  }, [isLive, mirrored, selectedClothing, clothingPosition, blendMode]);
-
-  useEffect(() => {
-    if (isLive) {
-      requestRef.current = requestAnimationFrame(runLiveLoop);
-    } else {
-      if (requestRef.current) cancelAnimationFrame(requestRef.current);
-    }
-    return () => {
-      if (requestRef.current) cancelAnimationFrame(requestRef.current);
-    };
-  }, [isLive, runLiveLoop]);
-
-
-  useEffect(() => {
-    if (userImage && !isLive) {
-      processImage();
-    }
-  }, [userImage, selectedClothing, clothingPosition, processImage, isLive]);
 
 
   // Actions
@@ -444,8 +316,7 @@ const VirtualTryOn: React.FC = () => {
   };
 
   const saveToHistory = async () => {
-    const token = localStorage.getItem('auth_token');
-    if (!token) {
+    if (!user) {
       toast.error("Please login to save history");
       return;
     }
@@ -459,6 +330,7 @@ const VirtualTryOn: React.FC = () => {
       toast.error("Failed to save history");
     }
   };
+
 
   const toggleFavorite = async (item: ClothingItem) => {
     if (!item || !item.id) {
@@ -591,7 +463,34 @@ const VirtualTryOn: React.FC = () => {
           {vtonStatus === 'PROCESSING' && (
             <p className="text-purple-600 font-medium animate-pulse mt-2">✨ AI is dreaming up your outfit... Please wait.</p>
           )}
+          {isModelLoading && (
+            <p className="text-blue-600 font-medium animate-pulse mt-2">✨ Loading AI Models...</p>
+          )}
         </header>
+
+        {/* Help / Instructions Section */}
+        <div className="w-full max-w-4xl mb-4">
+          <details className="group bg-white/50 backdrop-blur-sm rounded-lg border border-slate-200">
+            <summary className="cursor-pointer p-4 font-medium text-slate-700 hover:text-indigo-600 flex items-center justify-between">
+              <span>💡 How to use the Virtual Try-On</span>
+              <span className="group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div className="p-4 pt-0 text-sm text-slate-600 grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <strong className="block text-slate-800 mb-1">1. Choose or Capture</strong>
+                Upload a full-body photo or use the camera to start.
+              </div>
+              <div>
+                <strong className="block text-slate-800 mb-1">2. Select an Outfit</strong>
+                Pick a garment from the wardrobe on the right.
+              </div>
+              <div>
+                <strong className="block text-slate-800 mb-1">3. Auto-Fit & AI</strong>
+                We'll auto-position it! Click "Generate AI" for a realistic neural render.
+              </div>
+            </div>
+          </details>
+        </div>
 
         <div className="flex flex-col lg:flex-row gap-6 w-full h-full max-h-[900px]">
 
@@ -600,7 +499,7 @@ const VirtualTryOn: React.FC = () => {
             userImage={userImage}
             processedImage={processedImage}
             inputMethod={inputMethod}
-            isLoading={isLoading}
+            isLoading={isLoading || isModelLoading}
             mirrored={mirrored}
             showOriginal={showOriginal}
             blendMode={blendMode}
@@ -645,7 +544,7 @@ const VirtualTryOn: React.FC = () => {
 
           {/* RIGHT: Wardrobe Area */}
           <WardrobePanel
-            importedDresses={importedDresses}
+            importedDresses={[...allClothingItems, ...importedDresses]}
             selectedClothing={selectedClothing}
             activeCategory={activeCategory}
             setActiveCategory={setActiveCategory}

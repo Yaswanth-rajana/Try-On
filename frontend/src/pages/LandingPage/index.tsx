@@ -1,7 +1,6 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { motion, useScroll, useTransform, useSpring, useInView, AnimatePresence } from 'framer-motion';
-import { ImageComparisonSlider } from '../../components/ui/ImageComparisonSlider';
+import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { CountUp } from '../../components/ui/CountUp';
 import {
   Camera,
@@ -11,18 +10,13 @@ import {
   Star,
   Mail,
   Instagram,
-  Youtube,
-  MessageCircle,
-  ChevronDown,
   ArrowRight,
-  UserPlus,
   Zap,
   Shield,
   Smartphone,
   Users,
   BarChart,
   CheckCircle,
-  ChevronRight,
   Twitter,
   Linkedin,
   Facebook,
@@ -38,9 +32,6 @@ import {
   STATS,
   FOOTER_LINKS
 } from '../../constants';
-
-
-
 
 const LandingPage = () => {
   const navigate = useNavigate();
@@ -604,23 +595,23 @@ const LandingPage = () => {
                       e.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(testimonial.name)}&background=random`;
                     }}
                   />
-                  <div>
+                  < div >
                     <h4 className="font-semibold text-neutral-900">
                       {testimonial.name}
                     </h4>
                     <p className="text-sm text-neutral-500">
                       {testimonial.role}
                     </p>
-                  </div>
-                </div>
-              </motion.div>
+                  </div >
+                </div >
+              </motion.div >
             ))}
-          </div>
-        </div>
-      </section>
+          </div >
+        </div >
+      </section >
 
       {/* Why Choose TryOn */}
-      <section className="py-20 bg-gradient-to-r from-blue-600 to-purple-600">
+      < section className="py-20 bg-gradient-to-r from-blue-600 to-purple-600" >
         <div className="container mx-auto px-4">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -680,10 +671,10 @@ const LandingPage = () => {
             </Button>
           </motion.div>
         </div>
-      </section>
+      </section >
 
       {/* Newsletter Section */}
-      <section className="py-20 bg-white">
+      < section className="py-20 bg-white" >
         <div className="container mx-auto px-4">
           <div className="max-w-2xl mx-auto text-center">
             <motion.div
@@ -717,10 +708,10 @@ const LandingPage = () => {
             </motion.div>
           </div>
         </div>
-      </section>
+      </section >
 
       {/* Partner Brands Marquee */}
-      <section className="py-12 border-t border-neutral-100 bg-neutral-50/50 overflow-hidden">
+      < section className="py-12 border-t border-neutral-100 bg-neutral-50/50 overflow-hidden" >
         <p className="text-center text-sm font-semibold text-neutral-500 uppercase tracking-wider mb-8">Trusted by Leading Fashion Brands</p>
 
         <div className="relative flex overflow-x-hidden">
@@ -738,10 +729,10 @@ const LandingPage = () => {
             ))}
           </div>
         </div>
-      </section>
+      </section >
 
       {/* Footer */}
-      <footer className="bg-neutral-900 text-white pt-16 pb-8">
+      < footer className="bg-neutral-900 text-white pt-16 pb-8" >
         <div className="container mx-auto px-4">
           <div className="grid md:grid-cols-5 gap-8 mb-12">
             <div className="md:col-span-2">
@@ -802,8 +793,8 @@ const LandingPage = () => {
             </div>
           </div>
         </div>
-      </footer>
-    </div>
+      </footer >
+    </div >
   );
 };
 

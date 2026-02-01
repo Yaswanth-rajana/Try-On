@@ -22,7 +22,7 @@ async function testValidation() {
 
         const response = await axios.post(API_URL, formData, {
             headers: { ...formData.getHeaders() },
-            validateStatus: (status) => true // Don't throw on error status
+            validateStatus: (_status) => true // Don't throw on error status
         });
 
         console.log(`Response Status: ${response.status}`);

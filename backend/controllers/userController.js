@@ -10,7 +10,7 @@ const getFavorites = async (req, res) => {
     try {
         const user = await User.findById(req.user._id);
         res.status(200).json(user.favorites);
-    } catch (error) {
+    } catch {
         res.status(500).json({ message: 'Server Error' });
     }
 };
@@ -70,7 +70,7 @@ const getHistory = async (req, res) => {
     try {
         const user = await User.findById(req.user._id);
         res.status(200).json(user.history);
-    } catch (error) {
+    } catch {
         res.status(500).json({ message: 'Server Error' });
     }
 };
@@ -99,7 +99,7 @@ const addToHistory = async (req, res) => {
         await user.save();
 
         res.status(200).json(user.history);
-    } catch (error) {
+    } catch {
         res.status(500).json({ message: 'Server Error' });
     }
 };
@@ -215,23 +215,23 @@ const removeFromWardrobe = async (req, res) => {
         // Find item to get publicId
         const itemToRemove = user.wardrobe.find(item => item._id.toString() === itemId);
 
-        console.log(`[Wardrobe] Attempting to remove item: ${itemId}`);
+        logger.info(`[Wardrobe] Attempting to remove item: ${itemId}`);
 
         if (itemToRemove) {
-            console.log(`[Wardrobe] Found item. Public ID: ${itemToRemove.publicId}`);
+            logger.info(`[Wardrobe] Found item. Public ID: ${itemToRemove.publicId}`);
             if (itemToRemove.publicId) {
                 try {
                     // Delete from Cloudinary
                     const result = await cloudinary.uploader.destroy(itemToRemove.publicId);
-                    console.log(`[Wardrobe] Cloudinary destroy result:`, result);
+                    logger.info(`[Wardrobe] Cloudinary destroy result:`, result);
                 } catch (cloudError) {
                     console.error(`[Wardrobe] Failed to delete Cloudinary image: ${itemToRemove.publicId}`, cloudError);
                 }
             } else {
-                console.log('[Wardrobe] No publicId found for this item, skipping Cloudinary deletion.');
+                logger.info('[Wardrobe] No publicId found for this item, skipping Cloudinary deletion.');
             }
         } else {
-            console.log('[Wardrobe] Item not found in user wardrobe array.');
+            logger.info('[Wardrobe] Item not found in user wardrobe array.');
         }
 
         // Filter out the item to remove

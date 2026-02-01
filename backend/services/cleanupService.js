@@ -1,61 +1,54 @@
-const fs = require('fs');
+const fs = require('fs/promises');
 const path = require('path');
 const logger = require('../utils/logger');
+const config = require('../config/index');
 
-const REF_DIR = path.join(__dirname, '../uploads/temp');
-const MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 Hours
-const CLEANUP_INTERVAL_MS = 60 * 60 * 1000; // 1 Hour
+// Resolve absolute path
+const REF_DIR = config.cleanup.uploadTempDir;
+
 
 /**
  * Cleanup function to delete old temporary files
  */
-const runCleanup = () => {
+const runCleanup = async () => {
     logger.info('Starting disk cleanup for temporary uploads...');
 
-    if (!fs.existsSync(REF_DIR)) {
+    try {
+        await fs.access(REF_DIR);
+    } catch {
         logger.warn(`Cleanup skipped: Directory ${REF_DIR} does not exist.`);
         return;
     }
 
-    fs.readdir(REF_DIR, (err, files) => {
-        if (err) {
-            logger.error(`Cleanup failed: Unable to scan directory: ${err.message}`);
-            return;
-        }
-
+    try {
+        const files = await fs.readdir(REF_DIR);
         const now = Date.now();
         let deletedCount = 0;
         let errorsCount = 0;
 
-        files.forEach(file => {
+        // Process files in parallel
+        await Promise.all(files.map(async (file) => {
             const filePath = path.join(REF_DIR, file);
-
-            fs.stat(filePath, (err, stats) => {
-                if (err) {
-                    logger.error(`Error checking file ${file}: ${err.message}`);
-                    return;
-                }
-
+            try {
+                const stats = await fs.stat(filePath);
                 const age = now - stats.mtimeMs;
-                if (age > MAX_AGE_MS) {
-                    fs.unlink(filePath, (err) => {
-                        if (err) {
-                            logger.error(`Failed to delete ${file}: ${err.message}`);
-                            errorsCount++;
-                        } else {
-                            // Detailed debug log only if needed
-                            // logger.debug(`Deleted old file: ${file}`);
-                            deletedCount++;
-                        }
-                    });
-                }
-            });
-        });
 
-        // Note: fs calls are async, so this log might print before all unlinks validly complete.
-        // For a simple background job, this is acceptable. Ideally we use FS promises.
-        // But let's keep it simple and detached.
-    });
+                if (age > config.cleanup.maxAgeMs) {
+                    await fs.unlink(filePath);
+                    deletedCount++;
+                    // logger.debug(`Deleted old file: ${file}`);
+                }
+            } catch (err) {
+                logger.error(`Failed to process file ${file}: ${err.message}`);
+                errorsCount++;
+            }
+        }));
+
+        logger.info(`Cleanup complete. Deleted: ${deletedCount}, Errors: ${errorsCount}`);
+
+    } catch (err) {
+        logger.error(`Cleanup failed: ${err.message}`);
+    }
 };
 
 /**
@@ -66,8 +59,9 @@ const startCleanupSchedule = () => {
     runCleanup();
 
     // Schedule interval
-    setInterval(runCleanup, CLEANUP_INTERVAL_MS);
-    logger.info(`Disk cleanup scheduled. Interval: ${CLEANUP_INTERVAL_MS / 1000 / 60} minutes. Max Age: ${MAX_AGE_MS / 1000 / 60 / 60} hours.`);
+    setInterval(runCleanup, config.cleanup.intervalMs);
+    logger.info(`Disk cleanup scheduled. Interval: ${config.cleanup.intervalMs / 1000 / 60} minutes. Max Age: ${config.cleanup.maxAgeMs / 1000 / 60 / 60} hours.`);
 };
 
-module.exports = { startCleanupSchedule };
+module.exports = { startCleanupSchedule, runCleanup };
+

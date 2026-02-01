@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { AuthService } from '../../services/auth';
 import { useAuth } from '../../contexts/AuthContext';
-import { User, Shield, Camera, Check, X, Smartphone } from 'lucide-react';
+import { User, Shield, Smartphone } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 const Profile = () => {

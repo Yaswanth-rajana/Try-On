@@ -1,9 +1,8 @@
 import axios from 'axios';
-
-const BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5001';
+import { API_BASE_URL } from '../config';
 
 const axiosInstance = axios.create({
-  baseURL: BASE_URL + '/api/v1',
+  baseURL: API_BASE_URL + '/api/v1',
   headers: {
     'Content-Type': 'application/json',
   },
@@ -62,7 +61,7 @@ axiosInstance.interceptors.response.use(
 
       try {
         // Attempt Silent Refresh
-        const { data } = await axios.get(BASE_URL + '/api/v1/auth/refresh', {
+        const { data } = await axios.get(API_BASE_URL + '/api/v1/auth/refresh', {
           withCredentials: true // Send Refresh Cookie
         });
 

@@ -146,7 +146,7 @@ const LoginPage = () => {
     e.preventDefault();
     setIsLoading(true);
     try {
-      const data = await AuthService.validate2FA(userIdFor2FA, twoFactorCode);
+      await AuthService.validate2FA(userIdFor2FA, twoFactorCode);
       setIsSuccess(true);
       setTimeout(() => navigate('/virtual-try-on'), 1500);
     } catch (error: any) {
@@ -175,9 +175,23 @@ const LoginPage = () => {
       }
 
       // Store token and user data
-      login(data.user);
+      // Backend returns flat structure for login: { _id, name, email, ... }
+      const user = {
+        _id: data._id,
+        name: data.name,
+        email: data.email,
+        avatar: data.avatar,
+        role: data.role
+      };
+
+      console.log('Login successful, updating context...', user);
+      login(user);
       setIsSuccess(true);
-      setTimeout(() => navigate('/virtual-try-on'), 1500);
+      console.log('Scheduling navigation...');
+      setTimeout(() => {
+        console.log('Executing navigation to /virtual-try-on');
+        navigate('/virtual-try-on');
+      }, 1500);
     } catch (error: any) {
       console.error("Login Error:", error);
       setErrors({ email: error.message || 'Login failed. Please check your credentials.' });
@@ -221,7 +235,7 @@ const LoginPage = () => {
         // Let's TRY to just use the access_token validation in backend. It's safer.
         // I WILL MODIFY BACKEND TO FETCH USER INFO VIA ACCESS TOKEN.
         // Store token and user data
-        const loginResponse = await AuthService.googleLogin(tokenResponse.access_token);
+        await AuthService.googleLogin(tokenResponse.access_token);
 
         // Store token and user data
         setIsSuccess(true);

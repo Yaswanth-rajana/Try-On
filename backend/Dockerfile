@@ -1,30 +1,42 @@
-# Use official Node.js runtime as parent image
-FROM node:20-alpine
+# Build Stage
+FROM node:20-alpine AS builder
 
-# Set working directory
 WORKDIR /app
 
-# Copy package.json and package-lock.json
+# Install build dependencies for sharp/native modules
+RUN apk add --no-cache python3 make g++
+
 COPY package*.json ./
 
-# Install dependencies (only production)
-RUN npm ci --only=production
+# Install all dependencies (including dev for building if needed, though mostly prod here)
+# Sharp often needs rebuilding on Alpine
+RUN npm ci
 
-# Rebuild sharp for Alpine Linux (if needed)
-# Sharp often needs specific platform binaries
-RUN npm install sharp
-
-# Copy the rest of the application code
 COPY . .
 
-# Create uploads directory
-RUN mkdir -p uploads/temp
+# Production Stage
+FROM node:20-alpine
 
-# Expose the API port
+WORKDIR /app
+
+# Install runtime dependencies
+# RUN apk add --no-cache vips-dev # Uncomment if specific sharp libs needed
+
+# Copy dependencies from builder
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app .
+
+# Create uploads directory and set permissions
+RUN mkdir -p uploads/temp && \
+    mkdir -p logs && \
+    chown -R node:node /app
+
+# Use non-root user
+USER node
+
 EXPOSE 5001
 
-# Set enviroment to production by default
 ENV NODE_ENV=production
 
-# Start the server
 CMD ["node", "server.js"]
+

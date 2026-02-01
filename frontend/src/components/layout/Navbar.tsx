@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Home,
@@ -23,7 +23,7 @@ const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [isProfileOpen, setIsProfileOpen] = useState(false);
     const location = useLocation();
-    const navigate = useNavigate();
+    // const navigate = useNavigate();
 
     // Handle scroll effect
     useEffect(() => {
@@ -57,8 +57,8 @@ const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
                 initial={{ y: -100 }}
                 animate={{ y: 0 }}
                 className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${isScrolled
-                        ? 'bg-white/80 backdrop-blur-md shadow-md py-2'
-                        : 'bg-transparent py-4'
+                    ? 'bg-white/80 backdrop-blur-md shadow-md py-2'
+                    : 'bg-transparent py-4'
                     }`}
             >
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -84,8 +84,8 @@ const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
                                         key={link.path}
                                         to={link.path}
                                         className={`relative px-4 py-2 rounded-full flex items-center gap-2 transition-all duration-300 ${active
-                                                ? 'text-blue-600 font-medium'
-                                                : 'text-gray-600 hover:text-blue-600 hover:bg-gray-50'
+                                            ? 'text-blue-600 font-medium'
+                                            : 'text-gray-600 hover:text-blue-600 hover:bg-gray-50'
                                             }`}
                                     >
                                         {active && (
@@ -222,8 +222,8 @@ const Navbar: React.FC<NavbarProps> = ({ user, onLogout }) => {
                                                 key={link.path}
                                                 to={link.path}
                                                 className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-colors ${active
-                                                        ? 'bg-blue-50 text-blue-600'
-                                                        : 'text-gray-600 hover:bg-gray-50'
+                                                    ? 'bg-blue-50 text-blue-600'
+                                                    : 'text-gray-600 hover:bg-gray-50'
                                                     }`}
                                             >
                                                 <Icon size={20} className={active ? "fill-current" : ""} />

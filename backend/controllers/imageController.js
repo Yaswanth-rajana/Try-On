@@ -63,7 +63,7 @@ const fetchImage = async (req, res, next) => {
         let parsedUrl;
         try {
             parsedUrl = new URL(imageUrl);
-        } catch (error) {
+        } catch {
             return res.status(400).json({ message: 'Invalid URL format' });
         }
 

@@ -16,7 +16,6 @@ const ImportModal: React.FC<DressImportModalProps> = ({ isOpen, onClose, onImpor
     const [error, setError] = useState<string | null>(null);
 
     const [inputType, setInputType] = useState<'url' | 'upload'>('upload'); // Default to upload as it's more common
-    const [file, setFile] = useState<File | null>(null);
     const [preview, setPreview] = useState<string | null>(null);
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -26,7 +25,6 @@ const ImportModal: React.FC<DressImportModalProps> = ({ isOpen, onClose, onImpor
                 setError("File size must be less than 5MB");
                 return;
             }
-            setFile(selectedFile);
 
             // Create preview
             const reader = new FileReader();
@@ -55,7 +53,7 @@ const ImportModal: React.FC<DressImportModalProps> = ({ isOpen, onClose, onImpor
             setUrl('');
             setName('');
             setCategory('tops');
-            setFile(null);
+            setCategory('tops');
             setPreview(null);
             onClose();
         } catch (err: any) {
